@@ -9,6 +9,7 @@
 
 namespace c1202
 {
+// Les canaux d'un strip ou d'un bus absent du moteur (voir RouterLayout) sont nuls.
 struct StripBlock
 {
     std::array<std::array<float*, 2>, kNumStrips> channels {}; // modifié sur place

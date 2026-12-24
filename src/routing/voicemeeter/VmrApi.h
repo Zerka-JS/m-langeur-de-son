@@ -35,7 +35,8 @@ struct AudioBuffer
 enum CallbackCommand : Long { starting = 1, ending = 2, change = 3, bufferIn = 10, bufferOut = 11, bufferMain = 20 };
 enum CallbackMode : Long { modeInputInsert = 1, modeOutputInsert = 2 };
 enum LevelType : Long { levelPostMute = 2, levelOutput = 3 };
-enum Edition : Long { editionPotato = 3, launchPotato32 = 3, launchPotato64 = 6 };
+enum Edition : Long { editionBanana = 2, editionPotato = 3 };
+inline constexpr Long kLaunch64Bit = 3; // RunVoicemeeter : édition + 3 pour la version 64 bits
 
 using AudioCallback = Long (C1202_VMR_CALL*) (void* user, Long command, void* data, Long extra);
 
@@ -78,7 +79,7 @@ std::unique_ptr<ILibrary> loadInstalledLibrary (std::string& error);
 struct SystemChecks
 {
     bool audioServiceRunning = true;
-    std::string installFolder; // vide si non installé
+    bool potatoInstalled = false, bananaInstalled = false; // les deux faux : on ne sait pas
 };
 SystemChecks runSystemChecks();
 } // namespace c1202::vmr

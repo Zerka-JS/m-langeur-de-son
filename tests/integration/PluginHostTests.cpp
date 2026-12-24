@@ -26,7 +26,7 @@ bool pumpUntil (const std::function<bool()>& condition, int timeoutMs = 20000)
 
 struct Fixture
 {
-    juce::File root = juce::File::createTempFile ("console1202-host");
+    juce::File root = juce::File::createTempFile ("mixeur2027-host");
     juce::File plugins = root.getChildFile ("plugins"), data = root.getChildFile ("data");
 
     Fixture() { plugins.createDirectory(); }

@@ -31,9 +31,9 @@ Long C1202_VMR_CALL logout() { ++self().logouts; return 0; }
 Long C1202_VMR_CALL run (Long type)
 {
     ++self().launches;
-    if (type != vmr::launchPotato64)
+    if (type != vmr::editionBanana + vmr::kLaunch64Bit && type != vmr::editionPotato + vmr::kLaunch64Bit)
         return -2;
-    self().launch();
+    self().launch (type - vmr::kLaunch64Bit);
     return 0;
 }
 Long C1202_VMR_CALL getType (Long* t) { *t = self().edition; return self().running ? 0 : -2; }
@@ -86,7 +86,7 @@ Long C1202_VMR_CALL setString (char* name, char16_t* text)
 }
 Long C1202_VMR_CALL getLevel (Long type, Long channel, float* v)
 {
-    *v = type == vmr::levelOutput && channel == 40 ? 0.5f : 0.0f; // B1 gauche
+    *v = type == vmr::levelOutput && channel == (self().edition == vmr::editionBanana ? 24 : 40) ? 0.5f : 0.0f; // B1 gauche
     return 0;
 }
 Long C1202_VMR_CALL oneDevice() { return 1; }
@@ -124,11 +124,18 @@ FakeVoicemeeter::FakeVoicemeeter()
     instance = this;
     functions = { login, logout, run, getType, getVersion, isDirty, getFloat, getString, setFloat, setString, getLevel,
                   oneDevice, outputDevice, oneDevice, inputDevice, callbackRegister, callbackStart, callbackStop, callbackUnregister };
-    const char* names[] { "A1", "A2", "A3", "A4", "A5", "B1", "B2", "B3", "Gain", "Mute", "Solo" };
-    for (int i = 0; i < 8; ++i)
+    createParameters();
+}
+
+void FakeVoicemeeter::createParameters()
+{
+    const bool banana = edition == vmr::editionBanana;
+    parameters.clear();
+    for (int i = 0; i < (banana ? 5 : 8); ++i)
     {
-        for (const auto* n : names)
-            parameters["Strip[" + std::to_string (i) + "]." + n] = {};
+        for (const std::string n : { "A1", "A2", "A3", "A4", "A5", "B1", "B2", "B3", "Gain", "Mute", "Solo" })
+            if (! banana || (n != "A4" && n != "A5" && n != "B3"))
+                parameters["Strip[" + std::to_string (i) + "]." + n] = {};
         parameters["Bus[" + std::to_string (i) + "].Gain"] = {};
         parameters["Bus[" + std::to_string (i) + "].Mute"] = {};
     }
@@ -151,7 +158,10 @@ std::function<std::unique_ptr<vmr::ILibrary> (std::string&)> FakeVoicemeeter::lo
 void FakeVoicemeeter::launch (int whichEdition)
 {
     const std::scoped_lock lock (mutex);
-    edition = whichEdition;
+    if (edition.exchange (whichEdition) != whichEdition)
+        createParameters();
+    for (auto& [name, parameter] : parameters) // un Voicemeeter qui démarre n'a aucune écriture en attente
+        parameter.staleReads = 0;
     dirty   = true;
     running = true;
 }
@@ -196,20 +206,21 @@ void FakeVoicemeeter::runAudio (int samples, int sampleRate)
     const std::scoped_lock lock (mutex); // le retrait du callback attend la fin du bloc
     if (! callbackActive || callback == nullptr)
         return;
-    const auto send = [&] (vmr::CallbackCommand command, auto& in, auto& out)
+    const auto send = [&] (vmr::CallbackCommand command, auto& in, auto& out, size_t channels)
     {
         vmr::AudioBuffer b {};
         b.sampleRate = sampleRate;
         b.numSamples = samples;
-        b.numInputs = b.numOutputs = (Long) in.size();
-        for (size_t c = 0; c < in.size(); ++c)
+        b.numInputs = b.numOutputs = (Long) channels;
+        for (size_t c = 0; c < channels; ++c)
         {
             b.read[c]  = in[c].data();
             b.write[c] = out[c].data();
         }
         callback (callbackUser, command, &b, 0);
     };
-    send (vmr::bufferIn, strips, stripsOut);
-    send (vmr::bufferOut, buses, busesOut);
+    const bool banana = edition == vmr::editionBanana && ! bananaSendsAllBuffers;
+    send (vmr::bufferIn, strips, stripsOut, banana ? 22 : 34);
+    send (vmr::bufferOut, buses, busesOut, banana ? 40 : 64);
 }
 } // namespace c1202::test

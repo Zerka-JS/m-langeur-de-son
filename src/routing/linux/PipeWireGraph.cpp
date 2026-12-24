@@ -33,9 +33,9 @@ namespace c1202::linuxaudio
 {
 namespace
 {
-constexpr const char* kFilterName = "console1202";
-constexpr std::array<const char*, kNumVirtualStrips> kSinkNames { "console1202.vaio", "console1202.aux", "console1202.vaio3" };
-constexpr std::array<const char*, kNumVirtualBuses> kSourceNames { "console1202.b1", "console1202.b2", "console1202.b3" };
+constexpr const char* kFilterName = "mixeur2027";
+constexpr std::array<const char*, kNumVirtualStrips> kSinkNames { "mixeur2027.vaio", "mixeur2027.aux", "mixeur2027.vaio3" };
+constexpr std::array<const char*, kNumVirtualBuses> kSourceNames { "mixeur2027.b1", "mixeur2027.b2", "mixeur2027.b3" };
 
 // Taille de bloc demandée. PipeWire peut l'ajuster ; la variable d'environnement PIPEWIRE_LATENCY
 // permet de la remplacer sans recompiler.
@@ -160,7 +160,7 @@ bool PipeWireGraph::open (RouterMixEngine& engine, std::string& error)
 
 bool PipeWireGraph::createObjects (std::string& error)
 {
-    core = pw_context_connect (context, pw_properties_new (PW_KEY_APP_NAME, "Console 1202", PW_KEY_APP_ID, "console1202", nullptr), 0);
+    core = pw_context_connect (context, pw_properties_new (PW_KEY_APP_NAME, "Mixeur 2027", PW_KEY_APP_ID, "mixeur2027", nullptr), 0);
     if (core == nullptr)
     {
         error = std::string ("démon injoignable (") + std::strerror (errno) + ").";
@@ -215,8 +215,8 @@ bool PipeWireGraph::createObjects (std::string& error)
         sources[i] = createVirtualNode (kSourceNames[i], kVirtualOutputLabels[i], "Audio/Source/Virtual");
 
     // Le mixeur : un nœud unique, donc un seul cycle de traitement et aucune latence ajoutée.
-    filter = pw_filter_new (core, "Console 1202",
-                            pw_properties_new (PW_KEY_NODE_NAME, kFilterName, PW_KEY_NODE_DESCRIPTION, "Console 1202 (mixeur)",
+    filter = pw_filter_new (core, "Mixeur 2027",
+                            pw_properties_new (PW_KEY_NODE_NAME, kFilterName, PW_KEY_NODE_DESCRIPTION, "Mixeur 2027",
                                                PW_KEY_MEDIA_TYPE, "Audio", PW_KEY_MEDIA_CATEGORY, "Filter", PW_KEY_MEDIA_ROLE, "DSP",
                                                PW_KEY_NODE_LATENCY, kRequestedLatency, PW_KEY_NODE_ALWAYS_PROCESS, "true", nullptr));
     if (filter == nullptr)

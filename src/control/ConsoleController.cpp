@@ -64,8 +64,11 @@ void ConsoleController::pushToRouter()
 {
     // On n'envoie que les différences : l'API de Voicemeeter n'aime pas les rafales, et un strip
     // non relié à la console ne doit jamais être modifié.
-    forEachMappedStrip (current, [this] (size_t strip, float db, bool mute, const bool* solo, const RouteMask& routes)
+    const auto& layout = lastStatus.layout;
+    forEachMappedStrip (current, [&] (size_t strip, float db, bool mute, const bool* solo, const RouteMask& routes)
     {
+        if (! layout.strips[strip])
+            return;
         auto& last  = lastRouter.strips[strip];
         const int s = (int) strip;
         if (last.gainDb != db)
@@ -75,11 +78,13 @@ void ConsoleController::pushToRouter()
         if (solo != nullptr && last.solo != *solo)
             router.setStripSolo (s, last.solo = *solo);
         for (size_t b = 0; b < routes.size(); ++b)
-            if (last.routes[b] != routes[b])
+            if (layout.buses[b] && last.routes[b] != routes[b])
                 router.setRoute (s, (int) b, last.routes[b] = routes[b]);
     });
     for (size_t b = 0; b < current.buses.size(); ++b)
     {
+        if (! layout.buses[b])
+            continue;
         auto& last = lastRouter.buses[b];
         if (last.gainDb != current.buses[b].gainDb)
             router.setBusGain ((int) b, last.gainDb = current.buses[b].gainDb);
@@ -90,7 +95,9 @@ void ConsoleController::pushToRouter()
 
 bool ConsoleController::pullFromRouter (bool everything)
 {
+    // Ce que cette édition n'a pas garde le réglage de la scène.
     const auto now = router.params();
+    const auto& layout = lastStatus.layout;
     bool changed = false;
     const auto take = [&] (auto& mine, const auto& last, const auto& theirs)
     {
@@ -102,6 +109,8 @@ bool ConsoleController::pullFromRouter (bool everything)
     };
     forEachMappedStrip (current, [&] (size_t strip, float& db, bool& mute, bool* solo, RouteMask& routes)
     {
+        if (! layout.strips[strip])
+            return;
         const auto& last   = lastRouter.strips[strip];
         const auto& theirs = now.strips[strip];
         take (db, last.gainDb, theirs.gainDb);
@@ -109,10 +118,13 @@ bool ConsoleController::pullFromRouter (bool everything)
         if (solo != nullptr)
             take (*solo, last.solo, theirs.solo);
         for (size_t b = 0; b < routes.size(); ++b)
-            take (routes[b], last.routes[b], theirs.routes[b]);
+            if (layout.buses[b])
+                take (routes[b], last.routes[b], theirs.routes[b]);
     });
     for (size_t b = 0; b < current.buses.size(); ++b)
     {
+        if (! layout.buses[b])
+            continue;
         take (current.buses[b].gainDb, lastRouter.buses[b].gainDb, now.buses[b].gainDb);
         take (current.buses[b].mute, lastRouter.buses[b].mute, now.buses[b].mute);
     }
@@ -125,12 +137,15 @@ bool ConsoleController::pullFromRouter (bool everything)
 bool ConsoleController::pump()
 {
     audio.service();
-    lastStatus = router.status();
+    const auto connection = router.connectionCount();
+    auto status = router.status();
+    if (router.connectionCount() != connection)
+        return false; // reconnexion à l'instant même : au tour suivant
+    lastStatus = std::move (status);
     lastLevels = router.readLevels();
     if (! lastStatus.isConnected())
         return false;
 
-    const auto connection = router.connectionCount();
     if (connection == seenConnections)
         return pullFromRouter (false);
 

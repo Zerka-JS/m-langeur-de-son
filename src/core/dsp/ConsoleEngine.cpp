@@ -250,6 +250,14 @@ void ConsoleEngine::processStrips (const StripBlock& block) noexcept
     const int n = block.numSamples;
     active = params.read();
 
+    // Un strip absent du moteur (Voicemeeter Banana) se comporte comme une voie sans entrée.
+    const auto present = [&block] (int strip) { return strip != kUnassigned && block.channels[(size_t) strip][0] != nullptr; };
+    for (auto& c : active.channels)
+        if (! present (c.strip))
+            c.strip = kUnassigned;
+    if (! present (active.usbStrip))
+        active.usbStrip = kUnassigned;
+
     clear (auxPreMix, n);
     clear (auxPostMix, n);
     for (size_t side = 0; side < 2; ++side)
@@ -309,7 +317,7 @@ void ConsoleEngine::processStrips (const StripBlock& block) noexcept
 
     // Le retour USB et les strips hors console restent alignés avec les voies.
     for (size_t s = 0; s < handled.size(); ++s)
-        if (! handled[s])
+        if (! handled[s] && present ((int) s))
             for (size_t side = 0; side < 2; ++side)
                 stripAlign[s][side].process (block.channels[s][side], n, maxPre + maxPost - ((int) s == active.usbStrip ? usbLatency : 0));
 
@@ -458,6 +466,16 @@ void ConsoleEngine::processBuses (const BusBlock& block) noexcept
     const auto start = Clock::now();
     const int n = block.numSamples;
 
+    // Un bus absent du moteur ne reçoit rien.
+    const auto present = [&block] (int bus) { return bus != kUnassigned && block.channels[(size_t) bus][0] != nullptr; };
+    if (! present (active.auxBus))
+        active.auxBus = kUnassigned;
+    if (! present (active.monitorBus))
+        active.monitorBus = kUnassigned;
+    for (auto& routes : active.fxRoutes)
+        for (size_t b = 0; b < routes.size(); ++b)
+            routes[b] = routes[b] && present ((int) b);
+
     int maxFx = 0;
     if (active.compensate)
         for (auto& rack : fxRacks)
@@ -475,8 +493,9 @@ void ConsoleEngine::processBuses (const BusBlock& block) noexcept
         }
     }
     for (size_t b = 0; b < busAlign.size(); ++b)
-        for (size_t side = 0; side < 2; ++side)
-            busAlign[b][side].process (block.channels[b][side], n, maxFx);
+        if (present ((int) b))
+            for (size_t side = 0; side < 2; ++side)
+                busAlign[b][side].process (block.channels[b][side], n, maxFx);
 
     // --- Bus d'effets ---
     for (size_t f = 0; f < fxRacks.size(); ++f)
@@ -519,7 +538,8 @@ void ConsoleEngine::processBuses (const BusBlock& block) noexcept
     }
 
     // --- Insert master et écoute PFL ---
-    master.process (block.channels[(size_t) active.mainBus].data(), n);
+    if (present (active.mainBus))
+        master.process (block.channels[(size_t) active.mainBus].data(), n);
 
     pflFade.setTarget (active.anyPfl ? 1.0f : 0.0f);
     if (active.monitorBus != kUnassigned && (active.anyPfl || pflFade.isSmoothing() || pflFade.value() > 0.0f))

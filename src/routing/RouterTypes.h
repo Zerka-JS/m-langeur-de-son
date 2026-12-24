@@ -36,12 +36,28 @@ struct RouterLevels
     std::array<StereoLevel, kNumBuses> buses;
 };
 
+// Ce que le moteur connecté offre parmi les 8 strips et 8 bus de la console. Tout, sauf avec
+// Voicemeeter Banana. Un strip ou un bus absent garde ses réglages dans la scène, sans effet.
+struct RouterLayout
+{
+    std::array<bool, kNumStrips> strips { true, true, true, true, true, true, true, true };
+    std::array<bool, kNumBuses> buses { true, true, true, true, true, true, true, true };
+
+    bool hasStrip (int s) const noexcept { return s != kUnassigned && strips[(size_t) s]; }
+    bool hasBus (int b) const noexcept { return b != kUnassigned && buses[(size_t) b]; }
+    bool operator== (const RouterLayout&) const = default;
+};
+
+// Voicemeeter Banana : 3 entrées matérielles, VAIO et AUX ; bus A1 à A3, B1 et B2.
+inline constexpr RouterLayout kBananaLayout { { true, true, true, false, false, true, true, false },
+                                              { true, true, true, false, false, true, true, false } };
+
 enum class RouterState
 {
     stopped,
     engineMissing,      // Voicemeeter non installé / aucun serveur audio Linux
     engineNotRunning,
-    wrongEdition,       // Voicemeeter Standard ou Banana
+    wrongEdition,       // Voicemeeter Standard
     connecting,
     connectedNoAudio,   // paramètres accessibles, mais aucun bloc audio reçu
     running,
@@ -54,6 +70,7 @@ struct RouterStatus
     std::string engineName, engineVersion;
     std::string message;        // explication destinée à l'utilisateur
     std::string licenseNotice;  // vide si sans objet
+    RouterLayout layout;
     double sampleRate = 0.0;
     int blockSize = 0;
     std::uint32_t xruns = 0;
@@ -87,7 +104,12 @@ struct DeviceAssignments
     bool operator== (const DeviceAssignments&) const = default;
 };
 
-enum class RepairAction { none, launchEngine, showEngine, restartAudioEngine, openDownloadPage, openSystemSoundSettings };
+enum class RepairAction
+{
+    none,
+    launchEngine, launchPotato, launchBanana, showEngine, restartAudioEngine, // faites par le moteur
+    openPotatoPage, openBananaPage, openSystemSoundSettings                   // faites par l'application
+};
 
 struct DiagnosticItem
 {

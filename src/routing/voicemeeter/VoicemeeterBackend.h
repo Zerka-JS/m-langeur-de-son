@@ -1,4 +1,5 @@
-// Windows : pilotage de Voicemeeter Potato par son API Remote officielle.
+// Windows : pilotage de Voicemeeter Banana ou Potato par son API Remote officielle. L'édition est
+// reconnue à la connexion, et peut changer pendant que l'application tourne.
 #pragma once
 
 #include "VmrApi.h"
@@ -46,6 +47,7 @@ public:
 
 private:
     using Clock = std::chrono::steady_clock;
+    struct Edition;
 
     // Un paramètre du moteur : son nom dans l'API et sa place dans RouterParams.
     struct Binding
@@ -59,6 +61,7 @@ private:
 
     void run (std::stop_token);
     bool connect();     // Voicemeeter vient de répondre
+    void use (const Edition*);
     void disconnect (RouterState, std::string message);
     void startAudio();
     void superviseAudio();
@@ -67,7 +70,9 @@ private:
     void readDevices();
     void pollLevels();
     void setStatus (RouterState, std::string message);
-    void queueWrite (std::string name, float value);
+    void writeStrip (int strip, const char* parameter, float value);
+    void writeBus (int bus, const char* parameter, float value);
+    void queueWrite (std::string name, float value); // mutex déjà pris
 
     static vmr::Long C1202_VMR_CALL audioCallback (void* user, vmr::Long command, void* data, vmr::Long extra);
     void handleAudio (vmr::Long command, void* data) noexcept;
@@ -75,7 +80,8 @@ private:
     LibraryLoader load;
     std::unique_ptr<vmr::ILibrary> library; // thread de scrutation
     const vmr::Functions* api = nullptr;
-    std::vector<Binding> bindings;
+    std::atomic<const Edition*> edition { nullptr }; // nul tant qu'aucune édition utilisable n'est connue
+    std::vector<Binding> bindings;                   // modifié par le thread de scrutation, sous mutex
     std::atomic<IRouterAudioProcessor*> processor { nullptr };
 
     mutable std::mutex mutex; // protège tout ce qui suit
@@ -83,11 +89,12 @@ private:
     RouterParams known;
     RouterLevels levels;
     std::map<std::string, float> pendingFloats; // la dernière valeur l'emporte
-    std::map<std::string, std::string> pendingStrings;
+    std::map<std::pair<bool, int>, std::string> pendingDevices; // (entrée ?, numéro) → identifiant
     std::vector<AudioDevice> deviceList;
     DeviceAssignments assigned;
     std::string audioProblem, a1Device;
-    bool launchRequested = false, showRequested = false, restartRequested = false;
+    vmr::Long launchRequested = 0; // édition à lancer
+    bool showRequested = false, restartRequested = false;
 
     // Vers et depuis le callback audio.
     std::array<std::atomic<float>, kNumStrips> rtFader {};

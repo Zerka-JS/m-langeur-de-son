@@ -9,9 +9,12 @@ juce::String actionText (RepairAction a)
     switch (a)
     {
         case RepairAction::launchEngine:            return utf8 ("Démarrer");
+        case RepairAction::launchPotato:            return utf8 ("Démarrer Potato");
+        case RepairAction::launchBanana:            return utf8 ("Démarrer Banana");
         case RepairAction::showEngine:              return "Afficher Voicemeeter";
         case RepairAction::restartAudioEngine:      return "Relancer l'audio";
-        case RepairAction::openDownloadPage:        return utf8 ("Page de téléchargement");
+        case RepairAction::openPotatoPage:          return utf8 ("Télécharger Potato");
+        case RepairAction::openBananaPage:          return utf8 ("Télécharger Banana");
         case RepairAction::openSystemSoundSettings: return utf8 ("Réglages du son");
         case RepairAction::none:                    break;
     }
@@ -65,8 +68,10 @@ void DiagnosticPanel::perform (RepairAction action)
 {
     if (console.backend().repair (action))
         return;
-    if (action == RepairAction::openDownloadPage)
+    if (action == RepairAction::openPotatoPage)
         juce::URL ("https://vb-audio.com/Voicemeeter/potato.htm").launchInDefaultBrowser();
+    else if (action == RepairAction::openBananaPage)
+        juce::URL ("https://vb-audio.com/Voicemeeter/banana.htm").launchInDefaultBrowser();
     else if (action == RepairAction::openSystemSoundSettings)
     {
        #if JUCE_WINDOWS

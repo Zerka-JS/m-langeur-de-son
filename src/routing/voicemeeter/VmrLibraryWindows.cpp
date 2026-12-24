@@ -118,7 +118,12 @@ std::unique_ptr<ILibrary> loadInstalledLibrary (std::string& error)
 SystemChecks runSystemChecks()
 {
     SystemChecks checks;
-    checks.installFolder = toUtf8 (findInstallFolder());
+    if (const auto folder = findInstallFolder(); ! folder.empty())
+    {
+        const auto has = [&folder] (const wchar_t* file) { return GetFileAttributesW ((folder + L"\\" + file).c_str()) != INVALID_FILE_ATTRIBUTES; };
+        checks.potatoInstalled = has (L"voicemeeter8.exe") || has (L"voicemeeter8x64.exe");
+        checks.bananaInstalled = has (L"voicemeeterpro.exe") || has (L"voicemeeterpro_x64.exe");
+    }
 
     if (auto* manager = OpenSCManagerW (nullptr, nullptr, SC_MANAGER_CONNECT))
     {

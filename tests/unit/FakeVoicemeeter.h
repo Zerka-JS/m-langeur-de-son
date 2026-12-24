@@ -31,7 +31,7 @@ public:
     float value (const std::string& name);
     int writeCount (const std::string& name);
 
-    // Fait passer un bloc audio. Entrées et sorties : 34 et 64 canaux.
+    // Fait passer un bloc audio. Entrées et sorties : 34 et 64 canaux, ou 22 et 40 sous Banana.
     void runAudio (int samples = 256, int sampleRate = 48000);
     void sendCommand (vmr::CallbackCommand);
 
@@ -41,11 +41,13 @@ public:
     std::vector<std::vector<float>> busesOut { 64, std::vector<float> (4096, 0.0f) };
 
     std::atomic<bool> installed { true }, running { false }, otherAppUsesInserts { false };
+    std::atomic<bool> bananaSendsAllBuffers { false }; // le manuel l'annonce : 34 canaux, dont 22 utiles
     std::atomic<int> edition { vmr::editionPotato }, logins { 0 }, logouts { 0 }, launches { 0 }, starts { 0 };
     std::atomic<bool> callbackActive { false };
 
     // Interne, public pour les fonctions C.
     std::mutex mutex;
+    void createParameters();
     struct Parameter { float value = 0.0f, previous = 0.0f; int staleReads = 0, writes = 0; };
     std::map<std::string, Parameter> parameters;
     std::map<std::string, std::string> strings;

@@ -12,6 +12,8 @@ namespace c1202
 class SimulatedBackend final : public IAudioRouterBackend
 {
 public:
+    // La disposition ne change que ce que l'UI affiche : --demo-banana montre la console sur Banana.
+    explicit SimulatedBackend (RouterLayout l = {}) : layout (l) {}
     ~SimulatedBackend() override { stop(); }
 
     RouterCapabilities capabilities() const override { return { true, false, false }; }
@@ -38,6 +40,7 @@ public:
 private:
     void run (std::stop_token);
 
+    const RouterLayout layout;
     RouterMixEngine mix;
     std::jthread thread;
     std::atomic<bool> running { false };

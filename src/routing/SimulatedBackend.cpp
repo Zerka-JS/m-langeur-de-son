@@ -24,7 +24,8 @@ RouterStatus SimulatedBackend::status() const
 {
     RouterStatus s;
     s.state      = running ? RouterState::running : RouterState::stopped;
-    s.engineName = "Simulation";
+    s.engineName = layout == kBananaLayout ? "Banana simulé" : "Simulation";
+    s.layout     = layout;
     s.message    = "Aucun son réel : signaux de test générés en interne.";
     s.sampleRate = mix.sampleRate();
     s.blockSize  = mix.blockSize();
@@ -56,6 +57,8 @@ void SimulatedBackend::run (std::stop_token token)
             time += 1.0 / kRate;
             for (size_t s = 0; s < phase.size(); ++s)
             {
+                if (! layout.strips[s])
+                    continue;
                 // Une note par strip, avec une enveloppe rythmique pour animer les afficheurs.
                 phase[s] += 110.0 * std::pow (2.0, (double) s * 3.0 / 12.0) / kRate;
                 phase[s] -= std::floor (phase[s]);

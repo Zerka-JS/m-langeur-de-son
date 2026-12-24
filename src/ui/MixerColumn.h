@@ -19,6 +19,7 @@ public:
     void refresh() override;
     void resized() override;
     void paint (juce::Graphics&) override;
+    void paintOverChildren (juce::Graphics&) override;
 
     EffectList effects;
 
@@ -30,6 +31,10 @@ protected:
     virtual void layOut (Sections) = 0;
 
     static constexpr int kSendRow = 19;
+    // Colonne sans entrée, ou dont l'entrée n'existe pas dans cette édition de Voicemeeter : estompée,
+    // sauf le choix de l'entrée.
+    void showInput (juce::TextButton&, int strip);
+    void setIdle (bool);
     static void place (juce::Rectangle<int> row, std::initializer_list<juce::Component*>); // côte à côte, à largeur égale
 
     Fader fader;
@@ -39,6 +44,8 @@ protected:
 
 private:
     std::array<int, 6> separators {};
+    bool idle = false;
+    int sectionsTop = 0;
 };
 
 class ChannelColumn final : public MixerColumn
@@ -72,7 +79,7 @@ public:
 private:
     struct Routes { template <typename S> auto& operator() (S& s) const { return s.usbReturn.routes; } };
     void layOut (Sections) override;
-    juce::Label input;
+    juce::TextButton input;
     LedButton mute;
     RouteButtons<Routes> routes;
 };

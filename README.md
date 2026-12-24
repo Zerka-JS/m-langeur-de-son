@@ -1,12 +1,15 @@
-# Console 1202
+<img src="assets/logo.svg" width="112" alt="Logo : un M dont les jambes sont deux faders">
+
+# Mixeur 2027
 
 Console de mixage virtuelle pour Windows et Linux, d'après l'ergonomie de la **the t.mix
 xmix 1202 FX USB**, avec un rack d'effets VST2/VST3.
 
 ![Mixeur](docs/images/mixeur.png)
 
-- **Windows** : pilote [Voicemeeter Potato](https://vb-audio.com/Voicemeeter/potato.htm) par son API
-  Remote officielle. Voicemeeter doit être installé.
+- **Windows** : pilote Voicemeeter [Banana](https://vb-audio.com/Voicemeeter/banana.htm) ou
+  [Potato](https://vb-audio.com/Voicemeeter/potato.htm) par son API Remote officielle. L'édition est
+  reconnue toute seule ; ce que Banana n'a pas est grisé. Voicemeeter doit être installé.
 - **Linux** : crée ses propres entrées et sorties virtuelles dans PipeWire, ou se replie sur JACK. Ni
   Wine, ni émulation.
 - **Même console partout** : mêmes voies, mêmes bus A1–A5 et B1–B3, mêmes scènes JSON.
@@ -24,7 +27,8 @@ cmake --build build --config Release
 ```
 
 Paquets à installer, options et dépannage : [docs/BUILD.md](docs/BUILD.md). Pour découvrir
-l'interface sans moteur audio : `Console1202 --demo`.
+l'interface sans moteur audio : `Mixeur2027 --demo`, ou `--demo-banana` pour la voir avec les
+entrées et les bus de Banana.
 
 ## Documentation
 
@@ -39,7 +43,7 @@ l'interface sans moteur audio : `Console1202 --demo`.
 ## État
 
 Version 0.1. La logique Voicemeeter est testée contre un simulateur, **pas encore contre un vrai
-Voicemeeter Potato** ; le VST2 n'a pas été compilé, faute de SDK. Le détail est dans le plan de tests.
+Voicemeeter**, Banana ou Potato ; le VST2 n'a pas été compilé, faute de SDK. Le détail est dans le plan de tests.
 
 ## Licence et marques
 

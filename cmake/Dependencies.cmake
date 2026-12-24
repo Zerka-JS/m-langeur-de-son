@@ -1,5 +1,5 @@
 # Dépendances. Chacune est prise sur le système si elle s'y trouve, sinon téléchargée à une version
-# fixée. JUCE est toujours téléchargé, sauf si CONSOLE1202_JUCE_DIR désigne une copie locale.
+# fixée. JUCE est toujours téléchargé, sauf si MIXEUR2027_JUCE_DIR désigne une copie locale.
 include(FetchContent)
 
 find_package(Threads REQUIRED)
@@ -13,7 +13,7 @@ if(NOT nlohmann_json_FOUND)
     FetchContent_MakeAvailable(nlohmann_json)
 endif()
 
-if(CONSOLE1202_BUILD_TESTS)
+if(MIXEUR2027_BUILD_TESTS)
     find_package(doctest 2.4 QUIET)
     if(NOT doctest_FOUND)
         set(DOCTEST_WITH_TESTS OFF CACHE BOOL "" FORCE)
@@ -27,10 +27,10 @@ if(CONSOLE1202_BUILD_TESTS)
     endif()
 endif()
 
-if(CONSOLE1202_BUILD_APP)
-    set(CONSOLE1202_JUCE_DIR "" CACHE PATH "Copie locale de JUCE 9 (sinon téléchargée)")
-    if(CONSOLE1202_JUCE_DIR)
-        add_subdirectory("${CONSOLE1202_JUCE_DIR}" "${CMAKE_BINARY_DIR}/juce" EXCLUDE_FROM_ALL SYSTEM)
+if(MIXEUR2027_BUILD_APP)
+    set(MIXEUR2027_JUCE_DIR "" CACHE PATH "Copie locale de JUCE 9 (sinon téléchargée)")
+    if(MIXEUR2027_JUCE_DIR)
+        add_subdirectory("${MIXEUR2027_JUCE_DIR}" "${CMAKE_BINARY_DIR}/juce" EXCLUDE_FROM_ALL SYSTEM)
     else()
         FetchContent_Declare(JUCE
             GIT_REPOSITORY https://github.com/juce-framework/JUCE.git

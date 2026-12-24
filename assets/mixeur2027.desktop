@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Mixeur 2027
+Comment=Console de mixage avec effets VST
+Exec=Mixeur2027
+Icon=mixeur2027
+Categories=AudioVideo;Audio;Mixer;
+StartupWMClass=Mixeur 2027

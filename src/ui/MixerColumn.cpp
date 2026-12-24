@@ -84,6 +84,7 @@ void MixerColumn::resized()
     };
     Sections s;
     s.input = section (kInput, false);
+    sectionsTop = area.getY();
     effects.setBounds (section (std::max (4 * kInput, flexible * 45 / 100), false));
     s.sends  = section (kSends);
     s.tone   = section (kTone);
@@ -111,6 +112,33 @@ void MixerColumn::paint (juce::Graphics& g)
     const auto shade = tint.withMultipliedAlpha (name.getAlpha());
     g.setGradientFill ({ shade.brighter (0.1f), 0.0f, plate.getY(), shade.darker (0.15f), 0.0f, plate.getBottom(), false });
     g.fillRect (plate);
+}
+
+void MixerColumn::paintOverChildren (juce::Graphics& g)
+{
+    if (! idle)
+        return;
+    g.setColour (colour::strip.withAlpha (0.62f));
+    g.fillRect (getLocalBounds().withTop (sectionsTop).withBottom (name.getY()));
+}
+
+void MixerColumn::setIdle (bool nowIdle)
+{
+    if (std::exchange (idle, nowIdle) == nowIdle)
+        return;
+    name.setAlpha (idle ? 0.45f : 1.0f);
+    repaint();
+}
+
+void MixerColumn::showInput (juce::TextButton& button, int strip)
+{
+    const bool available = layout().hasStrip (strip);
+    if (const auto text = inputName (strip) + utf8 (" ▾"); button.getButtonText() != text)
+        button.setButtonText (text);
+    button.setColour (juce::TextButton::textColourOffId, available || strip == kUnassigned ? colour::silkscreen : colour::ledYellow);
+    button.setTooltip (available || strip == kUnassigned ? utf8 ("Choisir l'entrée de cette colonne")
+                                                         : utf8 (console.status().engineName) + utf8 (" n'a pas cette entrée : cliquer pour en choisir une autre"));
+    setIdle (! available);
 }
 
 // --- Voie -----------------------------------------------------------------------------------
@@ -159,7 +187,6 @@ ChannelColumn::ChannelColumn (ConsoleController& c, PluginHost& h, PluginWindows
         fx[b] = std::make_unique<SendBar> (label, channelPrefix (ch) + utf8 ("départ ") + label, ValueControl::send(), colour::knobFx);
         bind (*fx[b], [i, b] (auto& s) -> auto& { return s.channels[i].fxDb[b]; });
     }
-    input.setTooltip (utf8 ("Choisir l'entrée de cette colonne"));
     input.setColour (juce::TextButton::buttonColourId, colour::section);
     input.onClick = [this] { channelInputMenu (console, channel).showMenuAsync (juce::PopupMenu::Options().withTargetComponent (input)); };
     name.setEditable (false, true);
@@ -174,18 +201,11 @@ void ChannelColumn::refresh()
     MixerColumn::refresh();
     routes.refresh();
     const auto& state = console.state().channels[(size_t) channel];
-    const bool connected = state.strip != kUnassigned;
+    showInput (input, state.strip);
     if (! name.isBeingEdited())
         name.setText (state.name.empty() ? juce::String (spec::kChannelNames[(size_t) channel]) : utf8 (state.name), juce::dontSendNotification);
-    if (const auto text = inputName (state.strip) + utf8 (" ▾"); input.getButtonText() != text)
-        input.setButtonText (text);
-    if (const float alpha = connected ? 1.0f : 0.45f; std::abs (name.getAlpha() - alpha) > 0.01f)
-    {
-        name.setAlpha (alpha);
-        repaint();
-    }
 
-    const auto level = connected ? console.levels().strips[(size_t) state.strip] : StereoLevel {};
+    const auto level = layout().hasStrip (state.strip) ? console.levels().strips[(size_t) state.strip] : StereoLevel {};
     meter.push (level.left, level.right);
     const auto now = juce::Time::getMillisecondCounter();
     if (console.engine().readChannelPeak (channel) > dbToGain (spec::kPeakLedDb))
@@ -232,7 +252,8 @@ UsbColumn::UsbColumn (ConsoleController& c, PluginHost& h, PluginWindows& w)
 {
     bind (fader, [] (auto& s) -> auto& { return s.usbReturn.gainDb; });
     bind (mute, [] (auto& s) -> auto& { return s.usbReturn.mute; });
-    setUpCaption (input, {});
+    input.setColour (juce::TextButton::buttonColourId, colour::section);
+    input.onClick = [this] { usbInputMenu (console).showMenuAsync (juce::PopupMenu::Options().withTargetComponent (input)); };
     addAndMakeVisible (input);
     addAndMakeVisible (routes);
 }
@@ -242,8 +263,8 @@ void UsbColumn::refresh()
     MixerColumn::refresh();
     routes.refresh();
     const int strip = console.state().usbReturn.strip;
-    input.setText (inputName (strip), juce::dontSendNotification);
-    const auto level = strip != kUnassigned ? console.levels().strips[(size_t) strip] : StereoLevel {};
+    showInput (input, strip);
+    const auto level = layout().hasStrip (strip) ? console.levels().strips[(size_t) strip] : StereoLevel {};
     meter.push (level.left, level.right);
 }
 
@@ -336,7 +357,7 @@ MasterColumn::MasterColumn (ConsoleController& c, PluginHost& h, PluginWindows& 
     {
         juce::PopupMenu menu;
         for (int b = 0; b < kNumBuses; ++b)
-            menu.addItem (juce::String ("Bus ") + kBusNames[(size_t) b], true, console.state().master.mainBus == b, [this, b] { console.edit ([&] (ConsoleState& s) { s.master.mainBus = b; }); });
+            menu.addItem (juce::String ("Bus ") + kBusNames[(size_t) b], layout().hasBus (b), console.state().master.mainBus == b, [this, b] { console.edit ([&] (ConsoleState& s) { s.master.mainBus = b; }); });
         menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (output));
     };
     for (auto* child : std::initializer_list<juce::Component*> { &output, &phones, &power })
@@ -370,12 +391,7 @@ void MasterColumn::layOut (Sections s)
 void MasterColumn::paint (juce::Graphics& g)
 {
     MixerColumn::paint (g);
-    g.setColour (colour::silkscreen);
-    g.setFont (font (26.0f, true));
-    g.drawText ("1202", badge.withTrimmedBottom (badge.getHeight() * 2 / 5), juce::Justification::centredBottom);
-    g.setColour (colour::accent);
-    g.setFont (font (12.0f, true));
-    g.drawText ("FX  USB", badge.withTrimmedTop (badge.getHeight() * 3 / 5), juce::Justification::centredTop);
+    drawBrand (g, badge.reduced (0, 4));
 }
 
 // --- Les huit bus ---------------------------------------------------------------------------
@@ -385,7 +401,6 @@ BusPanel::BusPanel (ConsoleController& c) : BoundPanel (c)
     {
         auto& row = rows[b];
         const auto name = juce::String ("Bus ") + kBusNames[b];
-        row.name.setTooltip (name + utf8 (" : choisir son rôle"));
         row.name.setColour (juce::TextButton::buttonColourId, colour::section);
         row.name.onClick = [this, b] { roleMenu (console, (int) b).showMenuAsync (juce::PopupMenu::Options().withTargetComponent (rows[b].name)); };
         row.gain = std::make_unique<Knob> (name, ValueControl::fader(), colour::knobMaster);
@@ -419,6 +434,10 @@ void BusPanel::refresh()
         const auto text = juce::String (kBusNames[b]) + (bus == m.mainBus ? "  MIX" : bus == m.monitorBus ? "  CASQUE" : bus == m.auxBus ? "  AUX" : b >= (size_t) kNumHardwareBuses ? "  virtuel" : "");
         if (rows[b].name.getButtonText() != text)
             rows[b].name.setButtonText (text);
+        const bool available = layout().buses[b];
+        for (auto* control : std::initializer_list<juce::Component*> { &rows[b].name, rows[b].gain.get(), rows[b].mute.get() })
+            control->setEnabled (available);
+        rows[b].name.setTooltip (juce::String ("Bus ") + kBusNames[b] + (available ? utf8 (" : choisir son rôle") : utf8 (" : absent de ") + utf8 (console.status().engineName)));
         rows[b].meter.push (console.levels().buses[b].left, console.levels().buses[b].right);
     }
 }

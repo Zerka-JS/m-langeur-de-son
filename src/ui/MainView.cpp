@@ -32,7 +32,7 @@ class MainView::RackWindow final
 {
 public:
     RackWindow (RackView& rack, std::function<void()> closed, std::function<bool (const juce::KeyPress&)> onKey)
-        : window (utf8 ("Rack d'effets — Console 1202"), std::move (closed))
+        : window (utf8 ("Rack d'effets — Mixeur 2027"), std::move (closed))
     {
         window.onKey = std::move (onKey);
         window.setContentNonOwned (&rack, false);
@@ -388,7 +388,7 @@ void MainView::openSettings()
     {
         auto panel = std::make_unique<SettingsPanel> (console, host, settings);
         panel->onChange = [this] { if (onSettingsChanged) onSettingsChanged(); };
-        settingsWindow = std::make_unique<ToolWindow> (utf8 ("Réglages — Console 1202"), [safe = SafePointer (this)] { if (safe != nullptr) safe->settingsWindow.reset(); });
+        settingsWindow = std::make_unique<ToolWindow> (utf8 ("Réglages — Mixeur 2027"), [safe = SafePointer (this)] { if (safe != nullptr) safe->settingsWindow.reset(); });
         settingsWindow->setContentOwned (panel.release(), true);
         settingsWindow->centreWithSize (settingsWindow->getWidth(), settingsWindow->getHeight());
     }

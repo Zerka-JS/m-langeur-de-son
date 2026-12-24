@@ -49,6 +49,9 @@ inline juce::String formatDb (float db, float offBelow = kOffDb)
     return (rounded > 0.0f ? "+" : "") + juce::String (rounded + 0.0f, 1);
 }
 
+// Logo et nom de l'application, centrés dans la zone.
+void drawBrand (juce::Graphics&, juce::Rectangle<int>);
+
 class Theme final : public juce::LookAndFeel_V4
 {
 public:

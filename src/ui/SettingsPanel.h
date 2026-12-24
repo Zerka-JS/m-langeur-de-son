@@ -27,6 +27,7 @@ private:
     AppSettings& settings;
 
     std::vector<AudioDevice> shownDevices;
+    RouterLayout shownLayout;
     std::array<juce::ComboBox, kNumHardwareStrips> inputs;
     std::array<juce::ComboBox, kNumHardwareBuses> outputs;
     juce::Label deviceNote, pluginStatus;
