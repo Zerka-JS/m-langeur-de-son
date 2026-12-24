@@ -47,6 +47,10 @@ jobs:
         run: cmake --build build --config Release --parallel
       - name: Tests
         run: ctest --test-dir build -C Release --output-on-failure -j2
+      - name: Le programme s'ouvre sans les composants Visual C++
+        run: |
+          $exe = 'build/src/app/Console1202_artefacts/Release/Console1202.exe'
+          if (Select-String -Path $exe -Pattern 'VCRUNTIME140', 'MSVCP140' -SimpleMatch -Quiet) { throw 'dépend de Visual C++' }
       - uses: actions/upload-artifact@v4
         with:
           name: console1202-windows-x64
