@@ -1,5 +1,7 @@
 #include "RackView.h"
 
+#include "EffectPicker.h"
+
 namespace c1202::ui
 {
 namespace
@@ -164,7 +166,7 @@ private:
         {
             const auto views = console().slots (rack());
             if (position < views.size() && views[position].effect != nullptr)
-                owner.windows.show (*views[position].effect, utf8 (views[position].name) + utf8 (" — ") + describe (rack()));
+                owner.windows.show (*views[position].effect, windowTitle (views[position].name, rack()));
             return;
         }
         juce::PopupMenu menu;
@@ -221,6 +223,7 @@ juce::String RackView::describe (RackId id)
     {
         case RackId::Kind::channelPre:  return "Voie " + juce::String (spec::kChannelNames[(size_t) id.index]) + utf8 (" · pré-fader");
         case RackId::Kind::channelPost: return "Voie " + juce::String (spec::kChannelNames[(size_t) id.index]) + utf8 (" · post-fader");
+        case RackId::Kind::usbReturn:   return "USB / 2-TRACK";
         case RackId::Kind::fx:          return "Bus FX " + juce::String (id.index + 1);
         case RackId::Kind::master:      break;
     }
@@ -364,27 +367,10 @@ void RackView::chooseRack()
 
 void RackView::showAddMenu()
 {
-    juce::PopupMenu menu, builtIn;
-    for (int p = 0; p < spec::kNumPrograms; ++p)
-        builtIn.addItem (juce::String (p + 1) + "  " + spec::kProgramNames[(size_t) p], [this, p]
-        {
-            SlotState s;
-            s.program = p;
-            console.addSlot (current, s);
-        });
-    menu.addSubMenu ("Effets internes", builtIn);
-    menu.addSeparator();
-
-    // Plugins groupés par fabricant. Les instruments n'ont pas leur place dans une chaîne d'effets.
-    std::map<juce::String, juce::PopupMenu> makers;
-    for (const auto& p : host.catalog().plugins())
-        if (! p.isInstrument)
-            makers[p.manufacturerName.isEmpty() ? "Autres" : p.manufacturerName].addItem (p.name + (p.pluginFormatName == "VST" ? "  (VST2)" : ""),
-                                                                                      [this, p] { console.addSlot (current, PluginHost::slotFor (p)); });
-    for (auto& [maker, plugins] : makers)
-        menu.addSubMenu (maker, plugins);
-    if (makers.empty())
-        menu.addItem (host.scanner().progress().running ? utf8 ("Analyse des plugins en cours...") : utf8 ("Aucun plugin trouvé : voir Réglages > Plugins"), false, false, nullptr);
-    menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (add));
+    showEffectPicker (host, add, [safe = SafePointer (this)] (SlotState slot)
+    {
+        if (safe != nullptr)
+            safe->console.addSlot (safe->current, std::move (slot));
+    });
 }
 } // namespace c1202::ui

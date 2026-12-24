@@ -124,6 +124,43 @@ TEST_CASE ("PDC : le retour d'effet est aligné avec le signal direct")
     CHECK (out[200] == doctest::Approx (2.0f).epsilon (0.01));
 }
 
+TEST_CASE ("retour USB : son insert traite le signal et reste aligné avec les voies")
+{
+    EngineHarness h;
+    h.engine.usbReturnRack().setEntries ({ test::entry (std::make_shared<FakeEffect> (0.5f, 100)) });
+    h.engine.setState (neutral());
+    h.settle();
+    CHECK (h.engine.latency().total() == 100);
+    for (const int strip : { 0, 7 })
+    {
+        CAPTURE (strip);
+        const auto out = h.impulse ({ strip }, A1);
+        CHECK (test::nonZeroPositions (out) == std::vector<size_t> { 100 });
+        CHECK (out[100] == doctest::Approx (strip == 7 ? 0.5f : 1.0f).epsilon (0.001));
+    }
+}
+
+TEST_CASE ("chaque bus d'effets a ses propres destinations")
+{
+    EngineHarness h;
+    auto s = neutral();
+    s.channels[0].fxDb = { kOffDb, 0.0f, 0.0f, kOffDb };
+    h.strips[0].routes = {}; // seuls les retours arrivent aux bus
+    for (const size_t f : { size_t { 1 }, size_t { 2 } })
+    {
+        s.fx[f].rack.slots = { SlotState {} };
+        s.fx[f].routes = {};
+        s.fx[f].routes[f == 1 ? A2 : B3] = true;
+        h.engine.fxRack ((int) f).setEntries ({ test::entry (std::make_shared<FakeEffect> (f == 1 ? 1.0f : 0.5f)) });
+    }
+    h.engine.setState (s);
+    h.setInput (0, 0.4f, 0.4f);
+    h.settle();
+    CHECK (h.last (A2) == doctest::Approx (0.4f).epsilon (0.01));
+    CHECK (h.last (B3) == doctest::Approx (0.2f).epsilon (0.01));
+    CHECK (std::abs (h.last (A1)) < 1e-4f);
+}
+
 TEST_CASE ("un bus d'effets coupé, vide ou en bypass ne double jamais le signal direct")
 {
     EngineHarness h;

@@ -20,6 +20,7 @@ public:
         std::function<float (float)> fromPosition, toPosition;
         std::function<juce::String (float)> text;
         float defaultValue = 0.0f;
+        std::function<float (float)> fromTyped = [] (float v) { return v; }; // « 50 » tapé pour 50 %
     };
 
     static Range linear (float min, float max, float defaultValue, juce::String unit, int decimals = 1);
@@ -27,10 +28,12 @@ public:
     static Range send (float defaultValue = kOffDb);
     static Range fader();
     static Range pan();
+    static Range percent(); // 0..1, affiché en %
 
     ValueControl (const juce::String& parameterName, Range);
 
     void setCurrent (float value); // depuis l'état : sans notification, ignoré pendant un geste
+    void setFromText (const juce::String&); // saisie de l'utilisateur, virgule ou point ; ignorée si illisible
     std::function<void (float)> onEdit;
 
     void mouseDown (const juce::MouseEvent&) override;
@@ -72,6 +75,18 @@ public:
     void paint (juce::Graphics&) override; // course et graduations en dB
 };
 
+// Départ du mixeur : une barre horizontale, son nom à gauche et sa valeur à droite.
+class SendBar final : public ValueControl
+{
+public:
+    SendBar (const juce::String& label, const juce::String& parameterName, Range, juce::Colour);
+    void paint (juce::Graphics&) override;
+
+private:
+    juce::String label;
+    juce::Colour tint;
+};
+
 // Bouton à enclenchement avec sa couleur d'allumage.
 class LedButton final : public juce::TextButton
 {
@@ -95,19 +110,46 @@ private:
     bool lit = false;
 };
 
-// Chaînes de LED, 1 ou 2 colonnes. Montée immédiate, retombée à 20 dB/s, crête tenue une seconde.
-class LedMeter final : public juce::Component
+// Afficheurs, 1 ou 2 colonnes. Montée immédiate, retombée à 20 dB/s, crête tenue une seconde.
+class Meter : public juce::Component
 {
 public:
-    explicit LedMeter (int columns) : columnCount (columns) {}
+    explicit Meter (int columns) : columnCount (columns) {}
     void push (float left, float right = 0.0f); // crêtes linéaires, à chaque rafraîchissement
-    void paint (juce::Graphics&) override;
 
-private:
-    static int litLeds (float db);
+protected:
+    // Finesse de l'affichage : l'afficheur n'est redessiné que si ce nombre change.
+    virtual int stepsFor (float db) const = 0;
     struct Column { float db = -100.0f, heldDb = -100.0f; juce::uint32 heldSince = 0; };
     std::array<Column, 2> column;
     int columnCount;
+
+private:
     juce::uint32 lastPush = 0;
+};
+
+// Chaîne de LED de la console.
+class LedMeter final : public Meter
+{
+public:
+    using Meter::Meter;
+    void paint (juce::Graphics&) override;
+
+private:
+    int stepsFor (float db) const override;
+};
+
+// Barre continue du mixeur, à la même échelle que le fader voisin : 0 dB est en face de 0 dB.
+class BarMeter final : public Meter
+{
+public:
+    using Meter::Meter;
+    void setTravel (float topY, float bottomY); // course du fader, dans les coordonnées de l'afficheur
+    void paint (juce::Graphics&) override;
+
+private:
+    int stepsFor (float db) const override;
+    float yFor (float db) const;
+    float top = 0.0f, bottom = 1.0f;
 };
 } // namespace c1202::ui

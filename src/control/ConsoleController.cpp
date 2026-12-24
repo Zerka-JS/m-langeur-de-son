@@ -28,6 +28,7 @@ std::vector<RackId> allRacks()
     for (int c = 0; c < spec::kNumChannels; ++c)
         for (const auto kind : { RackId::Kind::channelPre, RackId::Kind::channelPost })
             ids.push_back ({ kind, c });
+    ids.push_back ({ RackId::Kind::usbReturn, 0 });
     for (int f = 0; f < kNumFxBuses; ++f)
         ids.push_back ({ RackId::Kind::fx, f });
     ids.push_back ({ RackId::Kind::master, 0 });
@@ -179,6 +180,7 @@ RackState& ConsoleController::editableRack (RackId id)
     {
         case RackId::Kind::channelPre:  return current.channels[i].preFaderInsert;
         case RackId::Kind::channelPost: return current.channels[i].postFaderInsert;
+        case RackId::Kind::usbReturn:   return current.usbReturn.insert;
         case RackId::Kind::fx:          return current.fx[i].rack;
         case RackId::Kind::master:      break;
     }
@@ -194,6 +196,7 @@ ConsoleController::LiveRack& ConsoleController::live (RackId id)
     {
         case RackId::Kind::channelPre:  return preSlots[i];
         case RackId::Kind::channelPost: return postSlots[i];
+        case RackId::Kind::usbReturn:   return usbSlots;
         case RackId::Kind::fx:          return fxSlots[i];
         case RackId::Kind::master:      break;
     }
@@ -206,6 +209,7 @@ Rack& ConsoleController::audioRack (RackId id)
     {
         case RackId::Kind::channelPre:  return audio.channelRack (id.index, ConsoleEngine::InsertPoint::preFader);
         case RackId::Kind::channelPost: return audio.channelRack (id.index, ConsoleEngine::InsertPoint::postFader);
+        case RackId::Kind::usbReturn:   return audio.usbReturnRack();
         case RackId::Kind::fx:          return audio.fxRack (id.index);
         case RackId::Kind::master:      break;
     }
@@ -331,6 +335,44 @@ void ConsoleController::moveSlot (RackId id, size_t from, size_t to)
     shift (states);
     shift (instances);
     publishRack (id);
+}
+
+void ConsoleController::transferSlot (RackId from, size_t position, RackId to, size_t target)
+{
+    auto& states    = editableRack (from).slots;
+    auto& instances = live (from);
+    if (position >= states.size())
+        return;
+    if (from == to)
+        return moveSlot (from, position, std::min (target, states.size() - 1));
+
+    auto state    = std::move (states[position]);
+    auto instance = std::move (instances[position]);
+    states.erase (states.begin() + (std::ptrdiff_t) position);
+    instances.erase (instances.begin() + (std::ptrdiff_t) position);
+    publishRack (from); // d'abord retiré, pour ne pas traiter deux signaux à la fois
+
+    auto& newStates    = editableRack (to).slots;
+    auto& newInstances = live (to);
+    const auto at = (std::ptrdiff_t) std::min (target, newStates.size());
+    state.parallel = false;
+    newStates.insert (newStates.begin() + at, std::move (state));
+    newInstances.insert (newInstances.begin() + at, std::move (instance));
+    publishRack (to);
+    apply();
+}
+
+void ConsoleController::copySlot (RackId from, size_t position, RackId to, size_t target)
+{
+    if (position >= rackState (from).slots.size())
+        return;
+    auto state = rackState (from).slots[position];
+    if (const auto& effect = live (from)[position].effect; effect != nullptr && state.kind == SlotState::Kind::plugin)
+        state.pluginState = effect->saveState();
+    state.parallel = false;
+    const auto last = rackState (to).slots.size();
+    addSlot (to, std::move (state));
+    moveSlot (to, last, std::min (target, last));
 }
 
 void ConsoleController::setRackBypass (RackId id, bool bypass)

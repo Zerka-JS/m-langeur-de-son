@@ -3,15 +3,17 @@
 #include "ChannelStrip.h"
 #include "DiagnosticPanel.h"
 #include "MasterSection.h"
+#include "MixerView.h"
 #include "RackView.h"
 #include "SettingsPanel.h"
 
 namespace c1202::ui
 {
-// Contenu de la fenêtre : barre d'outils, console, rack ancré, barre d'état, assistant.
+// Contenu de la fenêtre : barre d'outils, mixeur ou console, rack détaillé, barre d'état, assistant.
 //
+//   Mixeur         : une colonne par voie, retour et bus d'effets, chacune avec ses VST.
 //   Console fidèle : les commandes de la console d'origine, rien d'autre.
-//   Rack étendu    : + matrice A1..B3, départs FX 2-4, colonne des bus et rack, ancré ou détaché.
+//   Rack détaillé  : panneau en option, ancré à droite ou dans sa propre fenêtre.
 class MainView final : public juce::Component, private juce::Timer
 {
 public:
@@ -26,6 +28,7 @@ public:
     // Rouvre les plugins absents ou écartés, en gardant leur état.
     void reloadPlugins();
     void openRack (RackId);
+    void raiseRackWindow(); // le rack détaché passe devant la fenêtre principale
 
 private:
     struct ConsoleSurface final : juce::Component // dessinée à taille fixe, puis mise à l'échelle
@@ -33,7 +36,7 @@ private:
         static constexpr int kHeight = 720;
         std::vector<std::unique_ptr<ChannelStrip>> strips;
         std::unique_ptr<MasterSection> master;
-        void setExtended (bool);
+        void addAll();
         void resized() override;
         void paint (juce::Graphics&) override;
     };
@@ -48,8 +51,7 @@ private:
     class RackWindow;
 
     void timerCallback() override;
-    void setExtended (bool);
-    void setRackDetached (bool);
+    void applyLayout(); // après un changement de vue ou de place du rack
     void showSceneMenu();
     void showSettingsMenu();
     void openSettings();
@@ -63,11 +65,13 @@ private:
     AppSettings& settings;
 
     Theme theme;
+    MixerView mixer;
     ConsoleSurface surface;
     RackView rack;
     StatusBar statusBar;
     DiagnosticPanel diagnostic;
-    juce::TextButton sceneButton, settingsButton { utf8 ("Réglages  ▾") }, compactButton { utf8 ("Console fidèle") }, extendedButton { utf8 ("Rack étendu") };
+    juce::Component toolbar;
+    juce::TextButton sceneButton, settingsButton { utf8 ("Réglages  ▾") }, mixerButton { "Mixeur" }, consoleButton { utf8 ("Console fidèle") }, rackButton { utf8 ("Rack détaillé") };
     std::unique_ptr<RackWindow> rackWindow;
     std::unique_ptr<juce::DocumentWindow> settingsWindow;
     std::unique_ptr<juce::FileChooser> chooser;

@@ -54,6 +54,7 @@ class Theme final : public juce::LookAndFeel_V4
 public:
     Theme();
     void drawRotarySlider (juce::Graphics&, int x, int y, int w, int h, float position, float start, float end, juce::Slider&) override;
+    int getSliderThumbRadius (juce::Slider&) override;
     void drawLinearSlider (juce::Graphics&, int x, int y, int w, int h, float position, float, float, juce::Slider::SliderStyle, juce::Slider&) override;
     void drawButtonBackground (juce::Graphics&, juce::Button&, const juce::Colour&, bool over, bool down) override;
     void drawButtonText (juce::Graphics&, juce::TextButton&, bool over, bool down) override;

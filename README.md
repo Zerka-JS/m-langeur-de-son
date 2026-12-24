@@ -3,17 +3,18 @@
 Console de mixage virtuelle pour Windows et Linux, d'après l'ergonomie de la **the t.mix
 xmix 1202 FX USB**, avec un rack d'effets VST2/VST3.
 
-![Console fidèle](docs/images/console-fidele.png)
+![Mixeur](docs/images/mixeur.png)
 
 - **Windows** : pilote [Voicemeeter Potato](https://vb-audio.com/Voicemeeter/potato.htm) par son API
   Remote officielle. Voicemeeter doit être installé.
 - **Linux** : crée ses propres entrées et sorties virtuelles dans PipeWire, ou se replie sur JACK. Ni
   Wine, ni émulation.
 - **Même console partout** : mêmes voies, mêmes bus A1–A5 et B1–B3, mêmes scènes JSON.
-- **Rack** : effets en insert, sur quatre bus et sur le master, en série ou en parallèle, avec
-  compensation de latence.
+- **VST dans chaque colonne** : voies, retour USB, quatre bus d'effets et master. Les effets
+  s'ajoutent, se glissent d'une colonne à l'autre, en série ou en parallèle, latence compensée.
+- **Deux vues** : le mixeur ci-dessus, ou les seules commandes de la console d'origine.
 
-![Rack étendu](docs/images/rack-etendu.png)
+![Console fidèle](docs/images/console-fidele.png)
 
 ## Démarrer
 

@@ -68,6 +68,12 @@ void Theme::drawRotarySlider (juce::Graphics& g, int x, int y, int w, int h, flo
     }
 }
 
+// Le capuchon du fader reste entier aux deux bouts de sa course.
+int Theme::getSliderThumbRadius (juce::Slider& slider)
+{
+    return slider.getSliderStyle() == juce::Slider::LinearVertical ? std::min (23, slider.getHeight() / 4) : LookAndFeel_V4::getSliderThumbRadius (slider);
+}
+
 void Theme::drawLinearSlider (juce::Graphics& g, int x, int y, int w, int h, float position, float, float, juce::Slider::SliderStyle style, juce::Slider& slider)
 {
     const auto area = juce::Rectangle<int> (x, y, w, h).toFloat();
@@ -83,7 +89,7 @@ void Theme::drawLinearSlider (juce::Graphics& g, int x, int y, int w, int h, flo
         return;
     }
 
-    const auto slot = area.withSizeKeepingCentre (5.0f, area.getHeight() + 14.0f);
+    const auto slot = area.withSizeKeepingCentre (5.0f, area.getHeight() + 28.0f);
     g.setColour (juce::Colours::black);
     g.fillRoundedRectangle (slot, 2.5f);
     g.setColour (colour::line);

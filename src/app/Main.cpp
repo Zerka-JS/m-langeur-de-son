@@ -90,6 +90,7 @@ public:
         view = std::make_unique<ui::MainView> (*controller, *host, pluginWindows, settings);
         view->onSettingsChanged = [this] { saveSettings(); };
         window = std::make_unique<Window> (*view);
+        view->raiseRackWindow();
         controller->start();
 
         juce::StringArray folders;

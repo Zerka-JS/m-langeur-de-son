@@ -13,7 +13,8 @@ struct AppSettings
 {
     DeviceAssignments devices;
     std::vector<std::string> pluginFolders; // en plus des dossiers standard de l'OS
-    bool extendedView = false;
+    bool consoleView = false;  // console fidèle au lieu du mixeur
+    bool rackShown = false;    // panneau « Rack détaillé »
     bool rackDetached = false;
 
     std::string toJson() const;

@@ -28,6 +28,7 @@ public:
     void setState (const ConsoleState&);          // copie les réglages vers le thread audio
     Rack& channelRack (int channel, InsertPoint); // propriété du moteur, valable à vie
     Rack& fxRack (int bus) { return fxRacks[(size_t) bus]; }
+    Rack& usbReturnRack() { return usbRack; }
     Rack& masterRack() { return master; }
 
     // À appeler périodiquement. (Re)prépare la chaîne si le moteur a changé de fréquence ou de taille
@@ -63,7 +64,7 @@ private:
         std::array<float, kNumFxBuses> fxSend, fxToMix, fxToAux;
         float auxMaster;
         int usbStrip, mainBus, monitorBus, auxBus;
-        RouteMask fxRoutes;
+        std::array<RouteMask, kNumFxBuses> fxRoutes;
         bool anyPfl, compensate;
     };
     struct Channel // état audio d'une voie
@@ -88,7 +89,7 @@ private:
 
     std::array<Rack, spec::kNumChannels> preRacks, postRacks;
     std::array<Rack, kNumFxBuses> fxRacks;
-    Rack master;
+    Rack usbRack, master;
 
     std::array<Channel, spec::kNumChannels> channels;
     std::array<std::array<dsp::DelayLine, 2>, kNumStrips> stripAlign; // strips hors console et retour USB

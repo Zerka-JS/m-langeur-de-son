@@ -30,10 +30,10 @@ ChannelStrip::ChannelStrip (ConsoleController& c, int ch)
       mid ("MID", prefix (ch) + "MID 1 kHz", ValueControl::linear (-spec::kEqRangeDb, spec::kEqRangeDb, 0.0f, "dB"), colour::knobEq),
       low ("LOW", prefix (ch) + "LOW 80 Hz", ValueControl::linear (-spec::kEqRangeDb, spec::kEqRangeDb, 0.0f, "dB"), colour::knobEq),
       aux ("AUX", prefix (ch) + utf8 ("départ AUX"), ValueControl::send(), colour::knobAux),
+      fx ("FX", prefix (ch) + utf8 ("départ FX"), ValueControl::send(), colour::knobFx),
       pan (stereo ? "BAL" : "PAN", prefix (ch) + (stereo ? "balance" : "panoramique"), ValueControl::pan(), colour::knobPan),
       peak ("PEAK", colour::ledRed),
-      fader (prefix (ch) + "fader"),
-      routes (c, "Voie " + juce::String (spec::kChannelNames[(size_t) ch]), Routes { (size_t) ch }, 1)
+      fader (prefix (ch) + "fader")
 {
     const auto i = (size_t) channel;
     bind (gain, [i] (auto& s) -> auto& { return s.channels[i].gainDb; });
@@ -54,14 +54,7 @@ ChannelStrip::ChannelStrip (ConsoleController& c, int ch)
     bind (solo, [i] (auto& s) -> auto& { return s.channels[i].solo; });
     bind (pfl, [i] (auto& s) -> auto& { return s.channels[i].pfl; });
     bind (fader, [i] (auto& s) -> auto& { return s.channels[i].faderDb; });
-    for (size_t b = 0; b < fx.size(); ++b)
-    {
-        const auto label = b == 0 ? juce::String ("FX") : "FX" + juce::String ((int) b + 1);
-        fx[b] = std::make_unique<LabelledKnob> (label, prefix (ch) + utf8 ("départ ") + label, ValueControl::send(), colour::knobFx);
-        bind (*fx[b], [i, b] (auto& s) -> auto& { return s.channels[i].fxDb[b]; });
-        fx[b]->setVisible (b == 0);
-    }
-    addChildComponent (routes);
+    bind (fx, [i] (auto& s) -> auto& { return s.channels[i].fxDb[0]; });
     addAndMakeVisible (peak);
     addAndMakeVisible (meter);
 
@@ -75,15 +68,6 @@ ChannelStrip::ChannelStrip (ConsoleController& c, int ch)
     addAndMakeVisible (inserts);
 }
 
-void ChannelStrip::setExtended (bool e)
-{
-    extended = e;
-    routes.setVisible (e);
-    for (size_t b = 1; b < fx.size(); ++b)
-        fx[b]->setVisible (e);
-    resized();
-}
-
 void ChannelStrip::refresh()
 {
     BoundPanel::refresh();
@@ -94,9 +78,6 @@ void ChannelStrip::refresh()
         title.setButtonText (name);
     title.setAlpha (state.strip == kUnassigned && ! state.usbInput ? 0.5f : 1.0f);
     inserts.setToggleState (! state.preFaderInsert.slots.empty() || ! state.postFaderInsert.slots.empty(), juce::dontSendNotification);
-    if (extended)
-        routes.refresh();
-
     const float level = console.engine().readChannelPeak (channel);
     meter.push (level);
     const auto now = juce::Time::getMillisecondCounter();
@@ -111,7 +92,6 @@ void ChannelStrip::resized()
     title.setBounds (area.removeFromTop (22));
     area.removeFromTop (3);
 
-    auto side = extended ? area.removeFromRight (kExtendedWidth - kCompactWidth) : juce::Rectangle<int>();
     const auto pair = [&area] (juce::Component& a, juce::Component* b, int height)
     {
         auto row = area.removeFromTop (height);
@@ -126,23 +106,15 @@ void ChannelStrip::resized()
 
     constexpr int kKnobHeight = 54;
     gain.setBounds (area.removeFromTop (kKnobHeight));
-    side.removeFromTop (19 + kKnobHeight);
     for (auto* k : { &high, &mid, &low })
         k->setBounds (area.removeFromTop (kKnobHeight));
     aux.setBounds (area.removeFromTop (kKnobHeight));
     pre.setBounds (area.removeFromTop (17).withSizeKeepingCentre (38, 16));
-    fx[0]->setBounds (area.removeFromTop (kKnobHeight));
+    fx.setBounds (area.removeFromTop (kKnobHeight));
     pan.setBounds (area.removeFromTop (kKnobHeight));
     area.removeFromTop (3);
     pair (mute, &solo, 20);
     pair (pfl, &inserts, 20);
-    if (extended)
-    {
-        for (size_t b = 1; b < fx.size(); ++b)
-            fx[b]->setBounds (side.removeFromTop (kKnobHeight));
-        routes.setBounds (side.withTrimmedLeft (3).removeFromBottom (8 * 27)); // en face du fader
-    }
-
     peak.setBounds (area.removeFromTop (14).withTrimmedLeft (14));
     area.removeFromTop (2);
     meter.setBounds (area.removeFromRight (11).reduced (0, 6));
@@ -155,21 +127,20 @@ void ChannelStrip::paint (juce::Graphics& g)
     g.fillRect (getLocalBounds());
     g.setColour (colour::line);
     g.drawVerticalLine (getWidth() - 1, 0.0f, (float) getHeight());
-    for (const LabelledKnob* k : std::initializer_list<const LabelledKnob*> { &gain, &low, fx[0].get() }) // séparations de sections
-        g.drawHorizontalLine (k->getBottom(), 6.0f, (float) (kCompactWidth - 6));
+    for (const LabelledKnob* k : std::initializer_list<const LabelledKnob*> { &gain, &low, &fx }) // séparations de sections
+        g.drawHorizontalLine (k->getBottom(), 6.0f, (float) (kWidth - 6));
 }
 
-void ChannelStrip::showChannelMenu()
+juce::PopupMenu channelInputMenu (ConsoleController& console, int channel)
 {
     const auto& state = console.state();
     const auto& ch = state.channels[(size_t) channel];
-
-    juce::PopupMenu inputs;
+    juce::PopupMenu menu;
     for (int strip = kUnassigned; strip < kNumStrips; ++strip)
     {
         // Un strip n'alimente qu'une voie : choisir une entrée déjà prise échange les deux voies.
         const bool isUsb = strip != kUnassigned && strip == state.usbReturn.strip;
-        inputs.addItem (stripName (strip) + (isUsb ? utf8 (" — retour USB") : juce::String()), ! isUsb, ch.strip == strip, [this, strip]
+        menu.addItem (stripName (strip) + (isUsb ? utf8 (" — retour USB") : juce::String()), ! isUsb, ch.strip == strip, [&console, channel, strip]
         {
             console.edit ([&] (ConsoleState& s)
             {
@@ -181,17 +152,21 @@ void ChannelStrip::showChannelMenu()
             });
         });
     }
+    if (! spec::isStereoChannel (channel))
+    {
+        menu.addSeparator();
+        for (const auto& [value, text] : { std::pair { MonoSource::left, "Canal gauche" }, { MonoSource::right, "Canal droit" }, { MonoSource::sum, "Gauche + droite" } })
+            menu.addItem (text, true, ch.monoSource == value, [&console, channel, v = value] { console.edit ([&] (ConsoleState& s) { s.channels[(size_t) channel].monoSource = v; }); });
+    }
+    return menu;
+}
+
+void ChannelStrip::showChannelMenu()
+{
     juce::PopupMenu menu;
     menu.addSectionHeader ("Voie " + juce::String (spec::kChannelNames[(size_t) channel]));
     menu.addItem ("Renommer...", [this] { rename(); });
-    menu.addSubMenu (utf8 ("Entrée"), inputs);
-    if (! stereo)
-    {
-        juce::PopupMenu source;
-        for (const auto& [value, text] : { std::pair { MonoSource::left, "Canal gauche" }, { MonoSource::right, "Canal droit" }, { MonoSource::sum, "Gauche + droite" } })
-            source.addItem (text, true, ch.monoSource == value, [this, v = value] { console.edit ([&] (ConsoleState& s) { s.channels[(size_t) channel].monoSource = v; }); });
-        menu.addSubMenu ("Source mono", source);
-    }
+    menu.addSubMenu (utf8 ("Entrée"), channelInputMenu (console, channel));
     menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (title));
 }
 

@@ -42,7 +42,8 @@ struct Fixture
     }
     void scan (PluginHost& host, int timeoutMs = 3000)
     {
-        host.scanner().timeoutMs = timeoutMs;
+        host.scanner().timeoutMs     = timeoutMs;
+        host.scanner().systemFolders = false; // pas les plugins installés sur cette machine
         bool finished = false;
         host.scanner().onProgress = [&] { finished = ! host.scanner().progress().running; };
         host.scanner().scan ({ plugins.getFullPathName() });

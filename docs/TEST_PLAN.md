@@ -11,9 +11,9 @@ chaque envoi.
 | `unit.dsp` | loi de fader réversible, courbes d'égaliseur, 16 programmes bornés et sans clic | ✓ | ✓ |
 | `unit.rack` | série, parallèle, dry/wet, bypass, PDC à l'échantillon près, NaN, surcharge, modification pendant l'audio | ✓ | ✓ |
 | `unit.mix` | matrice, gains, mute, solo du moteur Linux | ✓ | ✓ |
-| `unit.engine` | gain, PAD, PAN, AUX pré/post, insert post-fader, retours FX, PFL, LINE/USB, changement de fréquence | ✓ | ✓ |
+| `unit.engine` | gain, PAD, PAN, AUX pré/post, insert post-fader, insert USB, retours FX et leurs sorties, PFL, LINE/USB, changement de fréquence | ✓ | ✓ |
 | `unit.voicemeeter` | connexion, édition, synchronisation, inserts audio, reconnexion — avec un **faux Voicemeeter** | ✓ | ✓ |
-| `unit.controller` | qui fait foi à la connexion, scènes hors ligne, racks, plugins absents | ✓ | ✓ |
+| `unit.controller` | qui fait foi à la connexion, scènes hors ligne, racks, effet déplacé d'une colonne à l'autre, plugins absents | ✓ | ✓ |
 | `integration.PipeWire` | vrai serveur : son joué dans VAIO, capté sur B1 et A1, serveur tué puis relancé, nettoyage | | ✓ |
 | `integration.JACK` | vrai serveur `jackd`, repli et reconnexion | | ✓ |
 | `integration.PluginHost` | vrai plugin VST3, plugin qui plante, plugin figé, état, latence, fenêtre | ✓ | ✓ |
@@ -73,6 +73,7 @@ cmake --build build-tsan && ctest --test-dir build-tsan --output-on-failure
 | P4 | Ouvrir cette scène sur l'autre OS | plugins présents retrouvés ; absents signalés, état gardé |
 | P5 | Plugin à forte latence sur une seule voie, même source sur deux voies | aucun effet de peigne |
 | P6 | Tuer l'application pendant l'utilisation, relancer | la session revient sans plugins et propose de les recharger |
+| P7 | Glisser un plugin d'une colonne à l'autre, fenêtre ouverte, pendant la lecture ; puis avec Ctrl | il suit avec ses réglages ; la copie est indépendante ; pas de coupure |
 
 ## 5. Fidélité à la console
 

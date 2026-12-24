@@ -16,7 +16,7 @@ namespace c1202
 {
 struct RackId
 {
-    enum class Kind { channelPre, channelPost, fx, master };
+    enum class Kind { channelPre, channelPost, usbReturn, fx, master };
     Kind kind = Kind::fx;
     int index = 0;
 
@@ -78,6 +78,9 @@ public:
     void addSlot (RackId, SlotState);
     void removeSlot (RackId, size_t position);
     void moveSlot (RackId, size_t from, size_t to);
+    // Change un effet de rack en le gardant ouvert : ni rechargement, ni perte de réglages.
+    void transferSlot (RackId from, size_t position, RackId to, size_t target);
+    void copySlot (RackId from, size_t position, RackId to, size_t target);
     void setRackBypass (RackId, bool);
     void setSlotBypass (RackId, size_t position, bool);
     void setSlotWet (RackId, size_t position, float);
@@ -124,7 +127,7 @@ private:
 
     std::array<LiveRack, spec::kNumChannels> preSlots, postSlots;
     std::array<LiveRack, kNumFxBuses> fxSlots;
-    LiveRack masterSlots;
+    LiveRack usbSlots, masterSlots;
     std::uint64_t nextSlotId = 1;
 
     ConsoleEngine audio; // détruit avant les slots ci-dessus

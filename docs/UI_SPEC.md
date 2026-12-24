@@ -13,15 +13,56 @@
 Attraper le capuchon d'un fader ne le fait jamais sauter. Une valeur changée ailleurs (Voicemeeter,
 scène) déplace la commande, sauf pendant qu'on la tient.
 
-## Deux dispositions
+## Deux vues
 
-| | Console fidèle | Rack étendu |
+| | Mixeur (par défaut) | Console fidèle |
 |---|---|---|
-| Taille logique | 892 × 720 | 1354 × 720, plus le rack (380 au minimum) |
-| Contenu | les commandes de la console | + A1–B3, FX 2–4, colonne des bus, rack |
-| Rack | masqué (INS ou RACK FX y conduit) | ancré à droite ou dans sa propre fenêtre |
+| Contenu | tout, une colonne par source et par bus | les commandes de la console d'origine |
+| Effets | dans chaque colonne | par INS, RACK FX et INS MASTER |
+| Taille | s'étire avec la fenêtre | 892 × 720, mise à l'échelle sans changer les proportions |
 
-La surface est dessinée à taille fixe puis mise à l'échelle : les proportions ne changent jamais.
+« Rack détaillé » ajoute à l'une ou l'autre le panneau `RackView`, ancré à droite (380 px) ou dans
+sa propre fenêtre.
+
+## Le mixeur
+
+Même principe que la table de mixage de REAPER : tout ce qui a un fader a sa colonne, avec sa liste
+d'effets en haut et son nom en bas.
+
+    8 voies │ USB / 2-TRACK │ FX 1-4 ║ L MIX R │ SORTIES A1..B3
+
+Les sections sont à la même hauteur dans toutes les colonnes, pour se lire en ligne :
+
+| Section | Voie | USB | FX 1–4 | L MIX R |
+|---|---|---|---|---|
+| Entrée | choix de l'entrée, canal si mono | entrée | – | choix du bus de sortie |
+| **Effets** | avant et après le fader | avant le fader | le rack du bus | insert master |
+| Départs | AUX et PRE, FX 1–4 | – | retour vers AUX | AUX SEND, casque |
+| Tonalité | GAIN, PAD, 80 Hz ou USB, égaliseur | – | SEND, PARAM | +48 V, POWER |
+| Sorties | A1–B3 | A1–B3 | A1–B3 | SANS EFFETS (bypass global) |
+| | PAN, MUTE, SOLO, PFL, PEAK | MUTE | MUTE | MUTE |
+| Fader | niveau et afficheur | idem | retour vers le mixage | sortie principale |
+
+- **Largeur** : 88 à 150 px par colonne, selon la fenêtre. En dessous, les voies défilent ; L MIX R
+  et SORTIES restent visibles.
+- **Hauteur** : la place libre va pour 45 % aux effets, le reste au fader. La vue est réduite sous
+  660 px de haut et agrandie au-delà de 1500 × 800.
+- **Afficheur** : à la même échelle que le fader, après fader. Vert, jaune dès −12 dB, rouge dès −3 dB.
+- La valeur sous le fader se clique pour être saisie ; le nom d'une voie se double-clique pour être changé.
+
+### Liste d'effets
+
+| Geste | Effet |
+|---|---|
+| « + VST » | choisir un plugin ou un effet interne ; on tape pour chercher, Entrée pour ajouter |
+| Clic, ou Entrée | ouvrir la fenêtre du plugin, ou choisir le programme d'un effet interne |
+| Clic sur la pastille, ou Espace | activer, contourner |
+| Glisser | changer l'ordre ou la colonne ; Ctrl pour copier. Le son des autres effets ne s'interrompt pas |
+| Clic droit | dry/wet, parallèle, avant ou après le fader, réglages détaillés, retirer |
+| Suppr | retirer |
+
+Pastille verte : actif. Noire : contourné. Ligne rouge : plugin absent ou en défaut, la raison est
+dans l'infobulle. Trait bleu sous le nom : dosage dry/wet. Trait bleu à gauche : en parallèle.
 
 ## Composants
 
@@ -36,7 +77,8 @@ Capuchon gris sur les voies, rouge sur L MIX R.
 
 ### `LedMeter`
 12 LED : 7 vertes, 3 jaunes, 2 rouges. Montée immédiate, retombée de 20 dB/s, crête tenue 1 s.
-Tranche : 1 colonne, avant fader. Master et bus : 2 colonnes, après traitement.
+Tranche : 1 colonne, avant fader. Master et bus : 2 colonnes, après traitement. Le mixeur utilise
+`BarMeter`, continu, avec les mêmes temps.
 
 ### `ChannelStrip`, de haut en bas
 Nom (menu : renommer, choisir l'entrée, source mono) · PAD et 80 Hz, ou USB en stéréo · GAIN · HIGH ·

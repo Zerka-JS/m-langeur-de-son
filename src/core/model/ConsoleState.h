@@ -98,6 +98,7 @@ struct FxBusState
     float sendDb = 0.0f;        // FX SEND
     float returnToMixDb = 0.0f; // FX RETURN TO MIX
     float returnToAuxDb = kOffDb;
+    RouteMask routes { true, false, false, false, false, true, false, false }; // destinations du retour
     RackState rack;
 
     bool operator== (const FxBusState&) const = default;
@@ -117,6 +118,7 @@ struct UsbReturnState
     float gainDb = 0.0f;
     bool mute = false;
     RouteMask routes { true, false, false, false, false, false, false, false };
+    RackState insert;
 
     bool operator== (const UsbReturnState&) const = default;
 };
@@ -128,7 +130,6 @@ struct MasterState
     int mainBus = A1;           // fader L MIX R
     int monitorBus = A2;        // PHONES / CTRL ROOM, reçoit aussi le PFL
     int auxBus = A3;            // sortie AUX SEND
-    RouteMask fxReturnRoutes { true, false, false, false, false, true, false, false };
     RackState insert;
 
     bool operator== (const MasterState&) const = default;

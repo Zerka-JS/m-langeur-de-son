@@ -91,11 +91,12 @@ void ConsoleState::sanitise()
 
     claim (usbReturn.strip);
     usbReturn.gainDb = cleanFader (usbReturn.gainDb);
+    cleanRack (usbReturn.insert);
 
     for (auto& bus : fx)
     {
         bus.sendDb        = cleanSend (bus.sendDb);
-        bus.returnToMixDb = cleanSend (bus.returnToMixDb);
+        bus.returnToMixDb = clean (bus.returnToMixDb, kOffDb, kFaderMaxDb, kOffDb); // un fader dans le mixeur
         bus.returnToAuxDb = cleanSend (bus.returnToAuxDb);
         cleanRack (bus.rack);
     }

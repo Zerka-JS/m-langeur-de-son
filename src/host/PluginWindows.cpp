@@ -36,4 +36,10 @@ void PluginWindows::show (IRackEffect& effect, const juce::String& title)
     else if (auto* plugin = dynamic_cast<HostedPlugin*> (&effect))
         windows[&effect] = std::make_unique<Window> (*this, *plugin, title);
 }
+
+void PluginWindows::rename (IRackEffect& effect, const juce::String& title)
+{
+    if (const auto it = windows.find (&effect); it != windows.end())
+        it->second->setName (title);
+}
 } // namespace c1202

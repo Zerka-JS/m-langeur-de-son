@@ -8,14 +8,7 @@ ValueControl::Range programRange()
 {
     constexpr float last = (float) (spec::kNumPrograms - 1);
     return { [] (float p) { return std::round (p * last); }, [] (float v) { return v / last; },
-             [] (float v) { return juce::String ((int) v + 1) + utf8 (" · ") + spec::kProgramNames[(size_t) v]; }, 0.0f };
-}
-
-ValueControl::Range percent()
-{
-    auto r = ValueControl::linear (0.0f, 1.0f, 0.5f, {});
-    r.text = [] (float v) { return juce::String (juce::roundToInt (v * 100.0f)) + " %"; };
-    return r;
+             [] (float v) { return juce::String ((int) v + 1) + utf8 (" · ") + spec::kProgramNames[(size_t) v]; }, 0.0f, [] (float v) { return v - 1.0f; } };
 }
 
 void drawBox (juce::Graphics& g, juce::Rectangle<int> box, const juce::String& title)
@@ -38,16 +31,14 @@ MasterSection::MasterSection (ConsoleController& c)
       mainMute ("MUTE", "Couper L MIX R", colour::ledRed),
       usbMute ("MUTE", "Couper le retour USB / 2-TRACK", colour::ledRed),
       program (utf8 ("1 – 16"), utf8 ("Programme d'effet"), programRange(), colour::knobMaster),
-      parameter ("PARAMETER", "PARAMETER", percent(), colour::knobMaster),
+      parameter ("PARAMETER", "PARAMETER", ValueControl::percent(), colour::knobMaster),
       auxSend ("AUX SEND", "AUX SEND", ValueControl::send (0.0f), colour::knobAux),
       fxSend ("FX SEND", "FX SEND", ValueControl::send (0.0f), colour::knobFx),
       fxToAux ("RTN TO AUX", "FX RETURN TO AUX", ValueControl::send(), colour::knobAux),
       fxToMix ("RTN TO MIX", "FX RETURN TO MIX", ValueControl::send (0.0f), colour::knobFx),
       phones ("LEVEL", "PHONES / CTRL ROOM", ValueControl::fader(), colour::knobMaster),
       usbLevel ("LEVEL", "Retour USB / 2-TRACK", ValueControl::fader(), colour::knobMaster),
-      mainFader ("L MIX R", juce::Colour (0xffd64a3a)),
-      fxRoutes (c, "Retour FX", {}, 4),
-      usbRoutes (c, "Retour USB", {}, 4)
+      mainFader ("L MIX R", juce::Colour (0xffd64a3a))
 {
     bind (phantom, [] (auto& s) -> auto& { return s.master.phantom48V; });
     bind (fxOn, [] (auto& s) -> auto& { return s.fx[0].on; });
@@ -76,25 +67,6 @@ MasterSection::MasterSection (ConsoleController& c)
 
     for (auto* child : std::initializer_list<juce::Component*> { &power, &signal, &programName, &program, &parameter, &mainMeter, &openFxRack, &openMasterRack })
         addAndMakeVisible (child);
-    addChildComponent (fxRoutes);
-    addChildComponent (usbRoutes);
-
-    for (size_t b = 0; b < buses.size(); ++b)
-    {
-        auto& row = buses[b];
-        const auto name = juce::String ("Bus ") + kBusNames[b];
-        row.name.setButtonText (kBusNames[b]);
-        row.name.setTooltip (name + utf8 (" : choisir son rôle"));
-        row.name.onClick = [this, b] { showBusMenu ((int) b); };
-        row.gain = std::make_unique<Knob> (name, ValueControl::fader(), colour::knobMaster);
-        row.mute = std::make_unique<LedButton> ("M", "Couper le bus " + juce::String (kBusNames[b]), colour::ledRed);
-        bind (*row.gain, [b] (auto& s) -> auto& { return s.buses[b].gainDb; });
-        bind (*row.mute, [b] (auto& s) -> auto& { return s.buses[b].mute; });
-        addChildComponent (row.name);
-        addChildComponent (row.meter);
-        row.gain->setVisible (false);
-        row.mute->setVisible (false);
-    }
 }
 
 void MasterSection::editConsoleEffect (int newProgram, float newParameter)
@@ -104,17 +76,6 @@ void MasterSection::editConsoleEffect (int newProgram, float newParameter)
         const auto& s = console.rackState ({ RackId::Kind::fx, 0 }).slots[*slot];
         console.setSlotProgram ({ RackId::Kind::fx, 0 }, *slot, newProgram >= 0 ? newProgram : s.program, newParameter >= 0.0f ? newParameter : s.parameter);
     }
-}
-
-void MasterSection::setExtended (bool e)
-{
-    extended = e;
-    fxRoutes.setVisible (e);
-    usbRoutes.setVisible (e);
-    for (auto& row : buses)
-        for (auto* child : std::initializer_list<juce::Component*> { &row.name, row.gain.get(), row.mute.get(), &row.meter })
-            child->setVisible (e);
-    resized();
 }
 
 void MasterSection::refresh()
@@ -138,43 +99,13 @@ void MasterSection::refresh()
     signal.setOn (console.engine().readFxPeak (0) > 0.003f);
     openMasterRack.setToggleState (! state.master.insert.slots.empty(), juce::dontSendNotification);
 
-    const auto& levels = console.levels().buses;
-    const auto& main = levels[(size_t) state.master.mainBus];
+    const auto& main = console.levels().buses[(size_t) state.master.mainBus];
     mainMeter.push (main.left, main.right);
-    if (extended)
-    {
-        fxRoutes.refresh();
-        usbRoutes.refresh();
-        for (size_t b = 0; b < buses.size(); ++b)
-        {
-            buses[b].meter.push (levels[b].left, levels[b].right);
-            const auto bus = (int) b;
-            const auto role = bus == state.master.mainBus ? " MIX" : bus == state.master.monitorBus ? " PHONES" : bus == state.master.auxBus ? " AUX" : "";
-            buses[b].name.setButtonText (juce::String (kBusNames[b]) + role);
-        }
-    }
 }
 
 void MasterSection::resized()
 {
     auto area = getLocalBounds().reduced (6, 4);
-    busBox = extended ? area.removeFromRight (kBusColumnWidth - 6) : juce::Rectangle<int>();
-    if (extended)
-    {
-        area.removeFromRight (6);
-        auto rows = busBox.withTrimmedTop (20).reduced (5, 0).withTrimmedBottom (5);
-        const int h = rows.getHeight() / kNumBuses;
-        for (auto& row : buses)
-        {
-            auto r = rows.removeFromTop (h).reduced (0, 2);
-            row.meter.setBounds (r.removeFromRight (22));
-            r.removeFromRight (4);
-            row.name.setBounds (r.removeFromTop (18));
-            row.mute->setBounds (r.removeFromRight (24).withSizeKeepingCentre (22, 20));
-            row.gain->setBounds (r);
-        }
-    }
-
     auto right = area.removeFromRight (area.getWidth() / 2 - 2);
     area.removeFromRight (4);
 
@@ -195,22 +126,20 @@ void MasterSection::resized()
     openFxRack.setBounds (fxArea.removeFromTop (22));
 
     area.removeFromTop (6);
-    returnBox = area.removeFromTop (extended ? 222 : 176);
+    returnBox = area.removeFromTop (176);
     auto ret = returnBox.reduced (6).withTrimmedTop (14);
     auto top = ret.removeFromTop (70), bottom = ret.removeFromTop (70);
     auxSend.setBounds (top.removeFromLeft (top.getWidth() / 2));
     fxSend.setBounds (top);
     fxToAux.setBounds (bottom.removeFromLeft (bottom.getWidth() / 2));
     fxToMix.setBounds (bottom);
-    fxRoutes.setBounds (ret.withTrimmedTop (4));
 
     area.removeFromTop (6);
-    usbBox = area.removeFromTop (extended ? 146 : 100);
+    usbBox = area.removeFromTop (100);
     auto usb = usbBox.reduced (6).withTrimmedTop (14);
     auto usbRow = usb.removeFromTop (66);
     usbLevel.setBounds (usbRow.removeFromLeft (usbRow.getWidth() / 2));
     usbMute.setBounds (usbRow.withSizeKeepingCentre (48, 22));
-    usbRoutes.setBounds (usb.withTrimmedTop (4));
 
     // Colonne de droite : témoins, afficheur, écoute, fader général.
     auto lights = right.removeFromTop (24);
@@ -237,8 +166,6 @@ void MasterSection::paint (juce::Graphics& g)
     drawBox (g, returnBox, "SENDS / RETURNS");
     drawBox (g, usbBox, "USB / 2-TRACK IN");
     drawBox (g, monitorBox, "PHONES / CTRL ROOM");
-    if (extended)
-        drawBox (g, busBox, "BUS");
 
     g.setColour (colour::silkscreen);
     g.setFont (font (13.0f, true));
@@ -264,17 +191,5 @@ void MasterSection::paint (juce::Graphics& g)
         g.setFont (font (15.0f, true));
         g.drawText ("FX  USB", badge.withTrimmedTop (badge.getHeight() / 2), juce::Justification::centredTop);
     }
-}
-
-void MasterSection::showBusMenu (int bus)
-{
-    const auto& m = console.state().master;
-    const auto assign = [this, bus] (int MasterState::* role) { return [this, bus, role] { console.edit ([&] (ConsoleState& s) { s.master.*role = bus; }); }; };
-    juce::PopupMenu menu;
-    menu.addSectionHeader (juce::String ("Bus ") + kBusNames[(size_t) bus]);
-    menu.addItem ("Sortie principale (L MIX R)", true, m.mainBus == bus, assign (&MasterState::mainBus));
-    menu.addItem ("PHONES / CTRL ROOM", true, m.monitorBus == bus, assign (&MasterState::monitorBus));
-    menu.addItem ("AUX SEND", true, m.auxBus == bus, assign (&MasterState::auxBus));
-    menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (buses[(size_t) bus].name));
 }
 } // namespace c1202::ui

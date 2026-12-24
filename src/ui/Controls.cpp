@@ -15,7 +15,7 @@ ValueControl::Range ValueControl::linear (float min, float max, float defaultVal
                      return formatDb (v, -1000.0f) + " dB";
                  return juce::String (v, decimals) + (unit.isEmpty() ? juce::String() : " " + unit);
              },
-             defaultValue };
+             defaultValue, [] (float v) { return v; } };
 }
 
 ValueControl::Range ValueControl::send (float defaultValue)
@@ -25,12 +25,12 @@ ValueControl::Range ValueControl::send (float defaultValue)
     return { [top] (float p) { return p <= 0.0f ? kOffDb : faderPositionToDb (p * top); },
              [top] (float v) { return v <= kFaderMinDb ? 0.0f : faderDbToPosition (v) / top; },
              [] (float v) { return formatDb (v) + " dB"; },
-             defaultValue };
+             defaultValue, [] (float v) { return v; } };
 }
 
 ValueControl::Range ValueControl::fader()
 {
-    return { faderPositionToDb, faderDbToPosition, [] (float v) { return formatDb (v, kFaderMinDb) + " dB"; }, 0.0f };
+    return { faderPositionToDb, faderDbToPosition, [] (float v) { return formatDb (v, kFaderMinDb) + " dB"; }, 0.0f, [] (float v) { return v; } };
 }
 
 ValueControl::Range ValueControl::pan()
@@ -41,6 +41,15 @@ ValueControl::Range ValueControl::pan()
         const int amount = juce::roundToInt (std::abs (v) * 100.0f);
         return amount == 0 ? juce::String ("Centre") : (v < 0 ? "L" : "R") + juce::String (amount);
     };
+    r.fromTyped = [] (float v) { return v / 100.0f; };
+    return r;
+}
+
+ValueControl::Range ValueControl::percent()
+{
+    auto r = linear (0.0f, 1.0f, 0.5f, {});
+    r.text = [] (float v) { return juce::String (juce::roundToInt (v * 100.0f)) + " %"; };
+    r.fromTyped = [] (float v) { return v / 100.0f; };
     return r;
 }
 
@@ -68,6 +77,13 @@ void ValueControl::setCurrent (float value)
 {
     if (! isMouseButtonDown())
         setValue (range.toPosition (value), juce::dontSendNotification);
+}
+
+void ValueControl::setFromText (const juce::String& typed)
+{
+    const auto text = typed.replaceCharacter (',', '.').replaceCharacter ((juce::juce_wchar) 0x2212, '-').trim();
+    if (text.containsAnyOf ("0123456789"))
+        setValue (range.toPosition (range.fromTyped (text.getFloatValue())), juce::sendNotificationSync);
 }
 
 void ValueControl::mouseEnter (const juce::MouseEvent& e)
@@ -116,9 +132,8 @@ void ValueControl::askForValue()
             editor.onEscapeKey = [this] { dismiss(); };
             editor.onReturnKey = [this, target]
             {
-                const auto text = editor.getText().replaceCharacter (',', '.').trim();
-                if (target != nullptr && text.containsAnyOf ("0123456789"))
-                    target->setValue (target->range.toPosition (text.getFloatValue()), juce::sendNotificationSync);
+                if (target != nullptr)
+                    target->setFromText (editor.getText());
                 dismiss();
             };
             addAndMakeVisible (title);
@@ -180,6 +195,38 @@ void Fader::paint (juce::Graphics& g)
     Slider::paint (g);
 }
 
+SendBar::SendBar (const juce::String& text, const juce::String& name, Range r, juce::Colour c)
+    : ValueControl (name, std::move (r)), label (text), tint (c)
+{
+    setSliderStyle (juce::Slider::LinearHorizontal);
+    setSliderSnapsToMousePosition (false);
+}
+
+void SendBar::paint (juce::Graphics& g)
+{
+    const auto area = getLocalBounds().toFloat().reduced (0.5f);
+    const float position = (float) getValue();
+    g.setColour (colour::groove);
+    g.fillRoundedRectangle (area, 3.0f);
+    if (position > 0.0f)
+    {
+        g.setColour (tint.withMultipliedBrightness (0.72f));
+        g.fillRoundedRectangle (area.withWidth (std::max (4.0f, area.getWidth() * position)), 3.0f);
+    }
+    g.setColour (hasKeyboardFocus (false) ? colour::accent : colour::line);
+    g.drawRoundedRectangle (area, 3.0f, 0.8f);
+
+    const auto text = getLocalBounds().reduced (5, 0);
+    g.setColour (position > 0.0f ? colour::silkscreen : colour::dim);
+    g.setFont (font (10.5f, true));
+    g.drawText (label, text, juce::Justification::centredLeft);
+    g.setFont (font (10.5f));
+    auto figure = getTextFromValue (getValue()).upToFirstOccurrenceOf (" ", false, false);
+    if (figure.length() > 4) // « -12.0 » : la décimale ne tient pas dans une colonne étroite
+        figure = juce::String (juce::roundToInt (figure.getFloatValue()));
+    g.drawText (figure, text, juce::Justification::centredRight);
+}
+
 // --- Boutons et témoins ---------------------------------------------------------------------
 LedButton::LedButton (const juce::String& caption, const juce::String& description, juce::Colour on) : juce::TextButton (caption)
 {
@@ -218,7 +265,7 @@ void Led::paint (juce::Graphics& g)
     g.drawText (label, area, juce::Justification::centredLeft);
 }
 
-int LedMeter::litLeds (float db)
+int LedMeter::stepsFor (float db) const
 {
     int count = 0;
     while (count < spec::kNumMeterLeds && db >= spec::kMeterThresholdsDb[(size_t) count])
@@ -226,7 +273,7 @@ int LedMeter::litLeds (float db)
     return count;
 }
 
-void LedMeter::push (float left, float right)
+void Meter::push (float left, float right)
 {
     const auto now = juce::Time::getMillisecondCounter();
     const float fall = 20.0f * (float) std::min<juce::uint32> (now - lastPush, 500) / 1000.0f;
@@ -236,7 +283,7 @@ void LedMeter::push (float left, float right)
     for (size_t i = 0; i < (size_t) columnCount; ++i)
     {
         auto& c = column[i];
-        const int before = litLeds (c.db) * 100 + litLeds (c.heldDb);
+        const int before = stepsFor (c.db) * 1000 + stepsFor (c.heldDb);
         const float db = input[i] > 1e-5f ? 20.0f * std::log10 (input[i]) : -100.0f;
         c.db = std::max (db, c.db - fall);
         if (c.db >= c.heldDb)
@@ -246,7 +293,7 @@ void LedMeter::push (float left, float right)
         }
         else if (now - c.heldSince > 1000)
             c.heldDb = c.db;
-        changed = changed || before != litLeds (c.db) * 100 + litLeds (c.heldDb);
+        changed = changed || before != stepsFor (c.db) * 1000 + stepsFor (c.heldDb);
     }
     if (changed)
         repaint();
@@ -261,12 +308,55 @@ void LedMeter::paint (juce::Graphics& g)
     const float w = inner.getWidth() / (float) columnCount, h = inner.getHeight() / (float) spec::kNumMeterLeds;
     for (int c = 0; c < columnCount; ++c)
     {
-        const int lit = litLeds (column[(size_t) c].db), held = litLeds (column[(size_t) c].heldDb) - 1;
+        const int lit = stepsFor (column[(size_t) c].db), held = stepsFor (column[(size_t) c].heldDb) - 1;
         for (int i = 0; i < spec::kNumMeterLeds; ++i)
         {
             const auto tint = i >= spec::kFirstRedLed ? colour::ledRed : i >= spec::kFirstYellowLed ? colour::ledYellow : colour::ledGreen;
             g.setColour (i < lit || i == held ? tint : tint.withMultipliedBrightness (0.22f));
             g.fillRect (juce::Rectangle<float> (inner.getX() + (float) c * w, inner.getBottom() - (float) (i + 1) * h, w, h).reduced (1.0f, 0.9f));
+        }
+    }
+}
+
+void BarMeter::setTravel (float topY, float bottomY)
+{
+    top    = topY;
+    bottom = bottomY;
+    repaint();
+}
+
+float BarMeter::yFor (float db) const { return bottom + (top - bottom) * faderDbToPosition (db); }
+
+int BarMeter::stepsFor (float db) const { return db <= kFaderMinDb ? 0 : 1 + juce::roundToInt (bottom - yFor (db)); }
+
+void BarMeter::paint (juce::Graphics& g)
+{
+    const auto area = getLocalBounds().toFloat();
+    g.setColour (juce::Colours::black);
+    g.fillRoundedRectangle (area, 2.0f);
+    const float w = area.getWidth() / (float) columnCount;
+    for (int c = 0; c < columnCount; ++c)
+    {
+        const auto& data = column[(size_t) c];
+        const auto bar = juce::Rectangle<float> ((float) c * w, 0.0f, w, area.getHeight()).reduced (1.0f, 0.0f);
+        const auto zone = [&] (float fromDb, float toDb, juce::Colour tint) // éclairée jusqu'au niveau, en veilleuse au-delà
+        {
+            const float low = yFor (fromDb), high = yFor (toDb), level = juce::jlimit (high, low, yFor (data.db));
+            g.setColour (tint.withMultipliedBrightness (0.16f));
+            g.fillRect (bar.withTop (high).withBottom (low));
+            if (data.db > fromDb)
+            {
+                g.setColour (tint);
+                g.fillRect (bar.withTop (level).withBottom (low));
+            }
+        };
+        zone (kFaderMinDb, -12.0f, colour::ledGreen);
+        zone (-12.0f, -3.0f, colour::ledYellow);
+        zone (-3.0f, 0.0f, colour::ledRed);
+        if (data.heldDb > kFaderMinDb)
+        {
+            g.setColour (data.heldDb >= -3.0f ? colour::ledRed : colour::silkscreen);
+            g.fillRect (bar.withY (yFor (std::min (data.heldDb, 6.0f)) - 1.0f).withHeight (1.6f));
         }
     }
 }

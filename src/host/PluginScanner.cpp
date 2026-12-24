@@ -47,7 +47,7 @@ void PluginScanner::run()
     juce::StringArray found;
     for (auto* format : formats.getFormats())
     {
-        auto paths = format->getDefaultLocationsToSearch();
+        auto paths = systemFolders ? format->getDefaultLocationsToSearch() : juce::FileSearchPath();
         for (const auto& folder : folders)
             paths.addIfNotAlreadyThere (juce::File (folder));
         for (const auto& path : format->searchPathsForPlugins (paths, true, false))

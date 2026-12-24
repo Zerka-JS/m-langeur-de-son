@@ -49,25 +49,19 @@ private:
 };
 
 // --- Surface de la console ------------------------------------------------------------------
-void MainView::ConsoleSurface::setExtended (bool extended)
+void MainView::ConsoleSurface::addAll()
 {
-    int width = 0;
     for (auto& s : strips)
-    {
-        s->setExtended (extended);
-        width += extended ? ChannelStrip::kExtendedWidth : ChannelStrip::kCompactWidth;
-    }
-    master->setExtended (extended);
-    setSize (width + MasterSection::kCompactWidth + (extended ? MasterSection::kBusColumnWidth : 0), kHeight);
-    resized();
+        addAndMakeVisible (*s);
+    addAndMakeVisible (*master);
+    setSize ((int) strips.size() * ChannelStrip::kWidth + MasterSection::kWidth, kHeight);
 }
 
 void MainView::ConsoleSurface::resized()
 {
     auto area = getLocalBounds();
     for (auto& s : strips)
-        s->setBounds (area.removeFromLeft ((getWidth() - MasterSection::kCompactWidth) / (int) strips.size() > ChannelStrip::kExtendedWidth
-                                               ? ChannelStrip::kExtendedWidth : ChannelStrip::kCompactWidth));
+        s->setBounds (area.removeFromLeft (ChannelStrip::kWidth));
     master->setBounds (area);
 }
 
@@ -110,7 +104,7 @@ void MainView::StatusBar::paint (juce::Graphics& g)
 
 // --- Vue principale -------------------------------------------------------------------------
 MainView::MainView (ConsoleController& c, PluginHost& h, PluginWindows& w, AppSettings& s)
-    : console (c), host (h), settings (s), rack (c, h, w), statusBar (c), diagnostic (c)
+    : console (c), host (h), settings (s), mixer (c, h, w), rack (c, h, w), statusBar (c), diagnostic (c)
 {
     // Toutes les fenêtres (plugins exclus) partagent le même style.
     juce::LookAndFeel::setDefaultLookAndFeel (&theme);
@@ -119,30 +113,34 @@ MainView::MainView (ConsoleController& c, PluginHost& h, PluginWindows& w, AppSe
     {
         surface.strips.push_back (std::make_unique<ChannelStrip> (console, i));
         surface.strips.back()->onOpenRack = [this] (RackId id) { openRack (id); };
-        surface.addAndMakeVisible (*surface.strips.back());
     }
     surface.master = std::make_unique<MasterSection> (console);
     surface.master->onOpenRack = [this] (RackId id) { openRack (id); };
-    surface.addAndMakeVisible (*surface.master);
+    surface.addAll();
+    mixer.onOpenRack       = [this] (RackId id) { openRack (id); };
+    mixer.onReloadPlugins  = [this] { reloadPlugins(); };
 
     sceneButton.onClick     = [this] { showSceneMenu(); };
     settingsButton.onClick  = [this] { showSettingsMenu(); };
-    compactButton.onClick   = [this] { setExtended (false); };
-    extendedButton.onClick  = [this] { setExtended (true); };
-    rack.onToggleDetached   = [this] { setRackDetached (! settings.rackDetached); };
+    mixerButton.onClick     = [this] { settings.consoleView = false; applyLayout(); };
+    consoleButton.onClick   = [this] { settings.consoleView = true; applyLayout(); };
+    rackButton.setTooltip (utf8 ("Chaîne par chaîne : ordre, parallèle, dry/wet, CPU et latence"));
+    rackButton.onClick      = [this] { settings.rackShown = ! settings.rackShown; applyLayout(); };
+    rack.onToggleDetached   = [this] { settings.rackDetached = ! settings.rackDetached; applyLayout(); };
     rack.onReloadPlugins    = [this] { reloadPlugins(); };
     statusBar.onClick       = [this] { diagnostic.setDismissable (console.status().isConnected()); diagnostic.setVisible (true); };
     statusBar.setMouseCursor (juce::MouseCursor::PointingHandCursor);
 
-    for (auto* child : std::initializer_list<juce::Component*> { &surface, &sceneButton, &settingsButton, &compactButton, &extendedButton, &statusBar })
+    for (auto* child : std::initializer_list<juce::Component*> { &sceneButton, &settingsButton, &mixerButton, &consoleButton, &rackButton })
+        toolbar.addAndMakeVisible (child);
+    for (auto* child : std::initializer_list<juce::Component*> { &toolbar, &mixer, &surface, &statusBar })
         addAndMakeVisible (child);
     addChildComponent (rack);
     addChildComponent (diagnostic);
     setWantsKeyboardFocus (true);
 
-    surface.setExtended (settings.extendedView);
-    setSize (settings.extendedView ? 1640 : 1010, 780);
-    setExtended (settings.extendedView);
+    setSize (settings.consoleView ? 1010 : 1640, settings.consoleView ? 780 : 900);
+    applyLayout();
     startTimerHz (30);
 }
 
@@ -156,9 +154,14 @@ MainView::~MainView()
 void MainView::timerCallback()
 {
     console.pump();
-    for (auto& s : surface.strips)
-        s->refresh();
-    surface.master->refresh();
+    if (settings.consoleView)
+    {
+        for (auto& s : surface.strips)
+            s->refresh();
+        surface.master->refresh();
+    }
+    else
+        mixer.refresh();
     if (rack.isShowing())
         rack.refresh();
     statusBar.repaint();
@@ -179,29 +182,28 @@ void MainView::timerCallback()
     wasConnected = connected;
 }
 
-void MainView::setExtended (bool extended)
+void MainView::applyLayout()
 {
-    settings.extendedView = extended;
-    compactButton.setToggleState (! extended, juce::dontSendNotification);
-    extendedButton.setToggleState (extended, juce::dontSendNotification);
-    surface.setExtended (extended);
-    setRackDetached (settings.rackDetached);
-}
+    mixer.setVisible (! settings.consoleView);
+    surface.setVisible (settings.consoleView);
+    mixerButton.setToggleState (! settings.consoleView, juce::dontSendNotification);
+    consoleButton.setToggleState (settings.consoleView, juce::dontSendNotification);
+    rackButton.setToggleState (settings.rackShown, juce::dontSendNotification);
 
-void MainView::setRackDetached (bool detached)
-{
-    settings.rackDetached = detached;
     rackWindow.reset();
-    rack.setDetached (detached);
-    if (! settings.extendedView)
-        rack.setVisible (false);
-    else if (detached)
-    {
-        rack.setVisible (true);
-        rackWindow = std::make_unique<RackWindow> (rack, [safe = SafePointer (this)] { if (safe != nullptr) safe->setRackDetached (false); },
+    rack.setDetached (settings.rackDetached);
+    rack.setVisible (settings.rackShown);
+    if (settings.rackShown && settings.rackDetached)
+        rackWindow = std::make_unique<RackWindow> (rack,
+                                                   [safe = SafePointer (this)]
+                                                   {
+                                                       if (safe == nullptr)
+                                                           return;
+                                                       safe->settings.rackShown = false;
+                                                       safe->applyLayout();
+                                                   },
                                                    [this] (const juce::KeyPress& key) { return keyPressed (key); });
-    }
-    else
+    else if (settings.rackShown)
     {
         addAndMakeVisible (rack);
         diagnostic.toFront (false);
@@ -213,46 +215,75 @@ void MainView::setRackDetached (bool detached)
 
 void MainView::openRack (RackId id)
 {
-    if (! settings.extendedView)
-        setExtended (true);
+    if (! settings.rackShown)
+    {
+        settings.rackShown = true;
+        applyLayout();
+    }
     rack.show (id);
+    raiseRackWindow();
+}
+
+void MainView::raiseRackWindow()
+{
     if (rackWindow != nullptr)
         rackWindow->toFront();
 }
 
 void MainView::resized()
 {
+    // Barres agrandies comme le reste sur un très grand écran.
     auto area = getLocalBounds();
-    auto bar = area.removeFromTop (kToolbarHeight).reduced (8, 6);
+    const float barScale = std::max (1.0f, std::min ((float) getWidth() / (float) MixerView::kNominalWidth, (float) getHeight() / 900.0f));
+    const auto placeBar = [barScale] (juce::Component& bar, juce::Rectangle<int> place)
+    {
+        bar.setTransform (juce::AffineTransform::scale (barScale).translated (place.getPosition()));
+        bar.setBounds (0, 0, juce::roundToInt (std::ceil ((float) place.getWidth() / barScale)), juce::roundToInt ((float) place.getHeight() / barScale));
+    };
+    placeBar (toolbar, area.removeFromTop (juce::roundToInt (kToolbarHeight * barScale)));
+    const auto statusArea = area.removeFromBottom (juce::roundToInt (kStatusHeight * barScale));
+    placeBar (statusBar, statusArea);
+    auto bar = toolbar.getLocalBounds().reduced (8, 6);
     sceneButton.setBounds (bar.removeFromLeft (220));
     bar.removeFromLeft (6);
     settingsButton.setBounds (bar.removeFromLeft (110));
-    extendedButton.setBounds (bar.removeFromRight (120));
-    compactButton.setBounds (bar.removeFromRight (120));
-    statusBar.setBounds (area.removeFromBottom (kStatusHeight));
-    diagnostic.setBounds (getLocalBounds().withTrimmedBottom (kStatusHeight));
+    rackButton.setBounds (bar.removeFromRight (120));
+    bar.removeFromRight (12);
+    consoleButton.setBounds (bar.removeFromRight (120));
+    mixerButton.setBounds (bar.removeFromRight (90));
+    diagnostic.setBounds (getLocalBounds().withBottom (statusArea.getY()));
 
-    // La console garde ses proportions ; le rack ancré prend ce qui reste.
-    const bool docked = settings.extendedView && rackWindow == nullptr;
-    const auto fit = [&] (int rackWidth, int width) { return std::min ((float) area.getHeight() / (float) surface.getHeight(), (float) (area.getWidth() - rackWidth) / (float) width); };
-    float scale = docked ? fit (0, surface.getWidth() + kRackMinWidth) : fit (0, surface.getWidth());
-    if (docked && scale < 1.0f) // petit écran : le rack reste lisible, seule la console rétrécit
-        scale = fit (kRackMinWidth, surface.getWidth());
-    if (scale <= 0.0f)
-        return;
-    const float width = (float) surface.getWidth() * scale, height = (float) surface.getHeight() * scale;
-    const float x = docked ? 0.0f : ((float) area.getWidth() - width) * 0.5f;
-    surface.setTransform (juce::AffineTransform::scale (scale).translated ((float) area.getX() + x, (float) area.getY() + ((float) area.getHeight() - height) * 0.5f));
-    if (docked)
+    const bool docked = settings.rackShown && ! settings.rackDetached;
+    const auto fit = [&area] (int width, int height) { return std::min ((float) area.getWidth() / (float) width, (float) area.getHeight() / (float) height); };
+    const auto dockRack = [&] (float scale)
     {
-        // Grand écran : le rack grandit avec la console.
-        const float rackScale = std::max (1.0f, scale);
-        const auto space = area.withTrimmedLeft (juce::roundToInt (width));
-        rack.setTransform (juce::AffineTransform::scale (rackScale).translated (space.getPosition()));
-        rack.setBounds (0, 0, juce::roundToInt ((float) space.getWidth() / rackScale), juce::roundToInt ((float) space.getHeight() / rackScale));
-    }
-    else
+        const auto space = area.removeFromRight (juce::roundToInt ((float) kRackMinWidth * scale));
+        rack.setTransform (juce::AffineTransform::scale (scale).translated (space.getPosition()));
+        rack.setBounds (0, 0, kRackMinWidth, juce::roundToInt ((float) space.getHeight() / scale));
+    };
+    if (! docked)
         rack.setTransform ({});
+
+    if (settings.consoleView)
+    {
+        // La console garde ses proportions, centrée dans la place disponible.
+        if (docked)
+            dockRack (std::max (1.0f, fit (surface.getWidth() + kRackMinWidth, surface.getHeight())));
+        const float scale = fit (surface.getWidth(), surface.getHeight());
+        const float x = ((float) area.getWidth() - (float) surface.getWidth() * scale) * 0.5f, y = ((float) area.getHeight() - (float) surface.getHeight() * scale) * 0.5f;
+        if (scale > 0.0f)
+            surface.setTransform (juce::AffineTransform::scale (scale).translated ((float) area.getX() + x, (float) area.getY() + y));
+        return;
+    }
+
+    // Le mixeur, lui, se redessine : colonnes plus larges, listes d'effets et faders plus longs. Il
+    // n'est agrandi que sur un très grand écran, et réduit que si la hauteur manque.
+    const float large = fit (MixerView::kNominalWidth + (docked ? kRackMinWidth : 0), MixerView::kNominalHeight);
+    const float scale = std::max (0.3f, large > 1.0f ? large : std::min (1.0f, (float) area.getHeight() / (float) MixerView::kMinHeight));
+    if (docked)
+        dockRack (std::max (1.0f, scale));
+    mixer.setTransform (juce::AffineTransform::scale (scale).translated (area.getPosition()));
+    mixer.setBounds (0, 0, juce::roundToInt (std::ceil ((float) area.getWidth() / scale)), juce::roundToInt (std::ceil ((float) area.getHeight() / scale)));
 }
 
 void MainView::paint (juce::Graphics& g) { g.fillAll (colour::chassis.darker (0.25f)); }

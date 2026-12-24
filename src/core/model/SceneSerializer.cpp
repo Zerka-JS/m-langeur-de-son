@@ -216,7 +216,7 @@ std::string toJson (const ConsoleState& state)
     auto fx = Json::array();
     for (const auto& b : state.fx)
         fx.push_back ({ { "on", b.on }, { "sendDb", b.sendDb }, { "returnToMixDb", b.returnToMixDb },
-                        { "returnToAuxDb", b.returnToAuxDb }, { "rack", writeRack (b.rack) } });
+                        { "returnToAuxDb", b.returnToAuxDb }, { "routes", writeRoutes (b.routes) }, { "rack", writeRack (b.rack) } });
     root["fxBuses"] = std::move (fx);
 
     Json buses;
@@ -225,12 +225,13 @@ std::string toJson (const ConsoleState& state)
     root["buses"] = std::move (buses);
 
     root["usbReturn"] = { { "strip", writeStrip (state.usbReturn.strip) }, { "gainDb", state.usbReturn.gainDb },
-                          { "mute", state.usbReturn.mute }, { "routes", writeRoutes (state.usbReturn.routes) } };
+                          { "mute", state.usbReturn.mute }, { "routes", writeRoutes (state.usbReturn.routes) },
+                          { "insert", writeRack (state.usbReturn.insert) } };
 
     const auto& m = state.master;
     root["master"] = { { "phantom48V", m.phantom48V }, { "auxSendDb", m.auxSendDb }, { "mainBus", writeBus (m.mainBus) },
                        { "monitorBus", writeBus (m.monitorBus) }, { "auxBus", writeBus (m.auxBus) },
-                       { "fxReturnRoutes", writeRoutes (m.fxReturnRoutes) }, { "insert", writeRack (m.insert) } };
+                       { "insert", writeRack (m.insert) } };
     root["rackBypass"]          = state.rackBypass;
     root["latencyCompensation"] = state.latencyCompensation;
 
@@ -299,6 +300,11 @@ LoadResult fromJson (std::string_view text)
             readRack (j, "insertPost", c.postFaderInsert);
         }
 
+    // Premières scènes : destinations communes aux quatre bus d'effets, rangées dans « master ».
+    if (const auto m = root.find ("master"); m != root.end() && m->is_object())
+        for (auto& bus : s.fx)
+            readRoutes (*m, "fxReturnRoutes", bus.routes);
+
     if (const auto fx = root.find ("fxBuses"); fx != root.end() && fx->is_array())
         for (size_t i = 0; i < std::min (fx->size(), s.fx.size()); ++i)
             if (const auto& j = (*fx)[i]; j.is_object())
@@ -307,6 +313,7 @@ LoadResult fromJson (std::string_view text)
                 read (j, "sendDb", s.fx[i].sendDb);
                 read (j, "returnToMixDb", s.fx[i].returnToMixDb);
                 read (j, "returnToAuxDb", s.fx[i].returnToAuxDb);
+                readRoutes (j, "routes", s.fx[i].routes);
                 readRack (j, "rack", s.fx[i].rack);
             }
 
@@ -324,6 +331,7 @@ LoadResult fromJson (std::string_view text)
         read (*u, "gainDb", s.usbReturn.gainDb);
         read (*u, "mute", s.usbReturn.mute);
         readRoutes (*u, "routes", s.usbReturn.routes);
+        readRack (*u, "insert", s.usbReturn.insert);
     }
 
     if (const auto m = root.find ("master"); m != root.end() && m->is_object())
@@ -333,7 +341,6 @@ LoadResult fromJson (std::string_view text)
         readBus (*m, "mainBus", s.master.mainBus);
         readBus (*m, "monitorBus", s.master.monitorBus);
         readBus (*m, "auxBus", s.master.auxBus);
-        readRoutes (*m, "fxReturnRoutes", s.master.fxReturnRoutes);
         readRack (*m, "insert", s.master.insert);
     }
     read (root, "rackBypass", s.rackBypass);

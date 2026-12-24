@@ -86,8 +86,8 @@ La correspondance est la même partout :
 | Voie 9/10 | 7 | Voicemeeter AUX Input | « Console 1202 - Entrée AUX » |
 | Retour USB / 2-TRACK | 8 | VAIO3 | « Console 1202 - Entrée VAIO3 / USB » |
 
-L MIX R = A1, PHONES/CTRL ROOM = A2, AUX SEND = A3, USB OUT = B1. Ces rôles se changent en vue
-étendue, en cliquant sur le nom d'un bus.
+L MIX R = A1, PHONES/CTRL ROOM = A2, AUX SEND = A3, USB OUT = B1. Ces rôles se changent dans le
+mixeur, en cliquant sur le nom d'un bus.
 
 ### Voicemeeter Potato
 
@@ -119,8 +119,13 @@ la moyenne est prise. Chaque slot a son bypass, son dry/wet, sa mesure de CPU et
 - sortie non finie (NaN, infini) → slot isolé, signal d'origine conservé ;
 - dépassement de CPU pendant une seconde → slot coupé.
 
+Il y a un rack partout où passe du son (`RackId`) : avant et après le fader des huit voies, sur le
+retour USB, sur les quatre bus d'effets et sur le master. Chaque bus d'effets a ses propres sorties
+A1–B3. `ConsoleController::transferSlot` déplace un effet d'un rack à l'autre sans le recharger : le
+plugin garde ses réglages, sa fenêtre et sa mémoire.
+
 La compensation de latence (PDC) aligne, dans cet ordre : dry et wet d'un slot, branches parallèles
-d'un étage, voies entre elles, puis signal direct et retours d'effets. Elle se désactive dans Réglages.
+d'un étage, voies et retour USB entre eux, puis signal direct et retours d'effets. Elle se désactive dans Réglages.
 
 ## Hébergement VST
 

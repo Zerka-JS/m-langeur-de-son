@@ -27,6 +27,7 @@ public:
 
     // --- Thread de messages ---
     void prepare (double sampleRate, int maxBlockSize); // traitement suspendu
+    bool isPreparedFor (double sampleRate, int maxBlockSize) const noexcept { return sampleRate == rate && maxBlockSize == maxBlock; }
     void setBypass (bool) noexcept;
     void setWet (float) noexcept;
     void setCpuLimit (float fractionOfBlock) noexcept { cpuLimit.store (fractionOfBlock); } // 0 = sans limite

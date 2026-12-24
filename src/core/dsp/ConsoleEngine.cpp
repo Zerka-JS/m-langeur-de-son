@@ -88,7 +88,9 @@ void ConsoleEngine::setState (const ConsoleState& s)
         p.fxSend[f]  = bus.on ? dbToGain (bus.sendDb) : 0.0f;
         p.fxToMix[f] = audible ? dbToGain (bus.returnToMixDb) : 0.0f;
         p.fxToAux[f] = audible ? dbToGain (bus.returnToAuxDb) : 0.0f;
+        p.fxRoutes[f] = bus.routes;
     }
+    usbRack.setBypass (s.rackBypass || s.usbReturn.insert.bypass);
     master.setBypass (s.rackBypass || s.master.insert.bypass);
 
     p.auxMaster  = dbToGain (s.master.auxSendDb);
@@ -96,7 +98,6 @@ void ConsoleEngine::setState (const ConsoleState& s)
     p.mainBus    = s.master.mainBus;
     p.monitorBus = s.master.monitorBus;
     p.auxBus     = s.master.auxBus;
-    p.fxRoutes   = s.master.fxReturnRoutes;
     p.compensate = s.latencyCompensation;
     params.write (p);
 }
@@ -110,6 +111,7 @@ void ConsoleEngine::service()
     }
     for (auto& r : fxRacks)
         r.service();
+    usbRack.service();
     master.service();
 
     const double rate = wantedRate.exchange (0.0);
@@ -127,7 +129,7 @@ void ConsoleEngine::service()
 ConsoleEngine::Latency ConsoleEngine::latency() const noexcept
 {
     Latency l;
-    int pre = 0, post = 0;
+    int pre = usbRack.latencySamples(), post = 0;
     for (size_t c = 0; c < preRacks.size(); ++c)
     {
         pre  = std::max (pre, preRacks[c].latencySamples());
@@ -185,6 +187,7 @@ void ConsoleEngine::prepare (double rate, int maxBlock)
             allocate (fxMix[f][side]);
         }
     }
+    usbRack.prepare (rate, maxBlock);
     master.prepare (rate, maxBlock);
     auxGain.prepare (rate);
     pflFade.prepare (rate);
@@ -259,12 +262,16 @@ void ConsoleEngine::processStrips (const StripBlock& block) noexcept
     // Latence la plus longue à chaque étage : toutes les voies s'alignent dessus.
     int maxPre = 0, maxPost = 0;
     if (active.compensate)
+    {
         for (size_t c = 0; c < channels.size(); ++c)
             if (active.channels[c].strip != kUnassigned)
             {
                 maxPre  = std::max (maxPre, preRacks[c].latencySamples());
                 maxPost = std::max (maxPost, postRacks[c].latencySamples());
             }
+        if (active.usbStrip != kUnassigned)
+            maxPre = std::max (maxPre, usbRack.latencySamples());
+    }
 
     // Signal du retour USB, capté avant tout traitement pour les sélecteurs LINE | USB.
     const bool usbAvailable = active.usbStrip != kUnassigned;
@@ -284,6 +291,7 @@ void ConsoleEngine::processStrips (const StripBlock& block) noexcept
         processChannel (c, p, block, usbAvailable, maxPre, maxPost);
     }
 
+    int usbLatency = 0;
     if (usbAvailable)
     {
         usbReturnGain.setTarget (usbTaken ? 0.0f : 1.0f);
@@ -294,13 +302,16 @@ void ConsoleEngine::processStrips (const StripBlock& block) noexcept
             io[0][i] *= g;
             io[1][i] *= g;
         }
+        float* stereo[2] { io[0], io[1] };
+        if (usbRack.process (stereo, n))
+            usbLatency = usbRack.latencySamples();
     }
 
-    // Les strips hors console restent alignés avec les autres.
+    // Le retour USB et les strips hors console restent alignés avec les voies.
     for (size_t s = 0; s < handled.size(); ++s)
         if (! handled[s])
             for (size_t side = 0; side < 2; ++side)
-                stripAlign[s][side].process (block.channels[s][side], n, maxPre + maxPost);
+                stripAlign[s][side].process (block.channels[s][side], n, maxPre + maxPost - ((int) s == active.usbStrip ? usbLatency : 0));
 
     // Les départs pré-fader rejoignent les départs post-fader, prélevés maxPost plus tard.
     auxPreAlign.process (auxPreMix.data(), n, maxPost);
@@ -492,8 +503,8 @@ void ConsoleEngine::processBuses (const BusBlock& block) noexcept
         for (int i = 0; i < n; ++i)
         {
             const float toMix = fxMixGain[f].next(), toAux = fxAuxGain[f].next();
-            for (size_t b = 0; b < active.fxRoutes.size(); ++b)
-                if (active.fxRoutes[b])
+            for (size_t b = 0; b < active.fxRoutes[f].size(); ++b)
+                if (active.fxRoutes[f][b])
                 {
                     block.channels[b][0][i] += stereo[0][i] * toMix;
                     block.channels[b][1][i] += stereo[1][i] * toMix;

@@ -30,6 +30,7 @@ public:
 
     std::function<void()> onProgress; // thread de messages
     int timeoutMs = 30000;            // par fichier
+    bool systemFolders = true;        // chercher aussi là où les plugins s'installent d'ordinaire
 
     // À appeler au tout début du programme : si ce processus est un analyseur, il fait son travail et
     // renvoie son code de sortie.

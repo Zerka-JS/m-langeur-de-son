@@ -13,6 +13,7 @@ class PluginWindows
 {
 public:
     void show (IRackEffect&, const juce::String& title); // sans effet pour un effet interne
+    void rename (IRackEffect&, const juce::String& title); // l'effet a changé de colonne
     void close (IRackEffect& effect) { windows.erase (&effect); }
     void closeAll() { windows.clear(); }
     bool isOpen (IRackEffect& effect) const { return windows.contains (&effect); }

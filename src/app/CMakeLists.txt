@@ -8,8 +8,12 @@ target_sources(Console1202 PRIVATE
     ../ui/ChannelStrip.cpp
     ../ui/Controls.cpp
     ../ui/DiagnosticPanel.cpp
+    ../ui/EffectList.cpp
+    ../ui/EffectPicker.cpp
     ../ui/MainView.cpp
     ../ui/MasterSection.cpp
+    ../ui/MixerColumn.cpp
+    ../ui/MixerView.cpp
     ../ui/RackView.cpp
     ../ui/SettingsPanel.cpp
     ../ui/Theme.cpp)

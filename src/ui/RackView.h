@@ -22,6 +22,7 @@ public:
     void setDetached (bool);
 
     static juce::String describe (RackId);
+    static juce::String windowTitle (const std::string& effect, RackId rack) { return juce::String::fromUTF8 (effect.c_str()) + juce::String::fromUTF8 (" — ") + describe (rack); }
 
 private:
     class SlotRow;

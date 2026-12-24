@@ -6,15 +6,12 @@ namespace c1202
 {
 void Rack::setEntries (std::vector<Entry> entries)
 {
-    // Un slot nouvellement ajouté doit être prêt avant d'être visible du thread audio ; ceux déjà
-    // en place gardent leur état (queues de réverbe, lignes à retard).
+    // Un slot nouveau doit être prêt avant d'être visible du thread audio. Ceux déjà en service, ici ou
+    // dans un autre rack, gardent leur état : l'audio peut encore être en train de les utiliser.
     if (maxBlock > 0)
         for (auto& e : entries)
-        {
-            const bool known = std::any_of (chain.begin(), chain.end(), [&e] (const Entry& c) { return c.slot == e.slot; });
-            if (! known)
+            if (! e.slot->isPreparedFor (rate, maxBlock))
                 e.slot->prepare (rate, maxBlock);
-        }
 
     chain = std::move (entries);
     empty.store (chain.empty());

@@ -36,7 +36,8 @@ ConsoleState busyScene()
     s.fx[2].rack.bypass = true;
     s.buses[B2] = { -12.0f, true };
     s.master.auxBus = kUnassigned;
-    s.master.fxReturnRoutes = { true, true, false, false, false, false, false, true };
+    s.fx[1].routes = { true, true, false, false, false, false, false, true };
+    s.usbReturn.insert.slots = { SlotState {} };
     s.latencyCompensation = false;
     return s;
 }
@@ -48,6 +49,15 @@ TEST_CASE ("une scène complète survit à un aller-retour JSON")
     const auto loaded = scene::fromJson (scene::toJson (scene));
     REQUIRE (loaded);
     CHECK (*loaded.state == scene);
+}
+
+TEST_CASE ("ancienne scène : les destinations communes vont aux quatre bus d'effets")
+{
+    const auto r = scene::fromJson (R"({"format":"console1202.scene","version":1,"master":{"fxReturnRoutes":["A2"]},"fxBuses":[{"on":true},{"routes":["B3"]}]})");
+    REQUIRE (r);
+    CHECK (r.state->fx[0].routes == RouteMask { false, true });
+    CHECK (r.state->fx[1].routes == RouteMask { false, false, false, false, false, false, false, true });
+    CHECK (r.state->fx[3].routes == RouteMask { false, true });
 }
 
 TEST_CASE ("l'affectation par défaut suit la console et Potato")
@@ -126,12 +136,12 @@ TEST_CASE ("les réglages de la machine sont séparés et tolérants")
     AppSettings a;
     a.devices.inputs[1] = "alsa_input.usb";
     a.pluginFolders = { "/opt/vst3" };
-    a.extendedView = true;
+    a.consoleView = true;
     const auto b = AppSettings::fromJson (a.toJson());
     CHECK (b.devices == a.devices);
     CHECK (b.pluginFolders == a.pluginFolders);
-    CHECK (b.extendedView);
-    CHECK_FALSE (AppSettings::fromJson ("{{{").extendedView);
+    CHECK (b.consoleView);
+    CHECK_FALSE (AppSettings::fromJson ("{{{").consoleView);
     CHECK (scene::toJson (ConsoleState::makeDefault()).find ("alsa") == std::string::npos);
 }
 

@@ -143,6 +143,47 @@ TEST_CASE ("racks : ajout, déplacement, retrait, et fermeture des fenêtres")
     CHECK (c.slots (kMaster).size() == 1);
 }
 
+TEST_CASE ("un effet passe d'une colonne à l'autre sans être rechargé")
+{
+    SimulatedBackend backend;
+    Loader loader;
+    ConsoleController c (backend, loader);
+    int closed = 0;
+    c.onEffectAboutToClose = [&] (IRackEffect&) { ++closed; };
+    constexpr RackId voice { RackId::Kind::channelPre, 0 }, afterFader { RackId::Kind::channelPost, 0 }, usb { RackId::Kind::usbReturn, 0 };
+    c.addSlot (voice, plugin ("Présent"));
+    c.addSlot (voice, SlotState {});
+    c.start();
+    REQUIRE (waitUntil ([&] { c.pump(); return c.engine().sampleRate() > 0; }));
+
+    const auto id = c.slots (voice)[0].id;
+    auto* effect = c.slots (voice)[0].effect;
+    const auto prepared = dynamic_cast<FakeEffect&> (*effect).prepared;
+    for (const auto& [from, to] : { std::pair { voice, usb }, { usb, afterFader }, { afterFader, kFx1 } })
+    {
+        c.transferSlot (from, 0, to, 0);
+        CHECK (c.slots (to)[0].id == id);
+        CHECK (c.slots (to)[0].effect == effect);
+        CHECK (c.rackState (to).slots[0].plugin.name == "Présent");
+        CHECK (waitUntil ([&] { c.pump(); return c.liveRack (to).latencySamples() == 10 && c.liveRack (from).latencySamples() == 0; }));
+    }
+    CHECK (dynamic_cast<FakeEffect&> (*effect).prepared == prepared); // jamais réinitialisé
+    CHECK (closed == 0);
+    CHECK (c.slots (voice).size() == 1);
+    CHECK (c.slots (kFx1).size() == 2);
+
+    // La copie est une autre instance, avec les réglages du moment.
+    c.copySlot (kFx1, 0, voice, 0);
+    CHECK (loader.loadedState == "state-of-fake");
+    CHECK (c.slots (voice)[0].effect != effect);
+    CHECK (c.slots (voice).size() == 2);
+    CHECK (c.slots (kFx1).size() == 2);
+    c.transferSlot (voice, 9, usb, 0); // position périmée : sans effet
+    c.copySlot (voice, 9, usb, 0);
+    CHECK (c.slots (usb).empty());
+    c.stop();
+}
+
 TEST_CASE ("plugin absent : la scène garde son état et la console fonctionne")
 {
     SimulatedBackend backend;

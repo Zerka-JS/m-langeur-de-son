@@ -4,16 +4,18 @@
 
 namespace c1202::ui
 {
-// Une tranche. De haut en bas, l'ordre de la console : PAD et coupe-bas, GAIN, égaliseur, AUX, FX,
-// PAN, PFL, fader. La vue étendue ajoute à droite les départs FX 2-4 et les boutons A1..B3.
+// Choix de l'entrée d'une voie et, si elle est mono, de son canal. Partagé avec le mixeur.
+juce::PopupMenu channelInputMenu (ConsoleController&, int channel);
+
+// Une tranche de la console fidèle. De haut en bas, l'ordre de l'original : PAD et coupe-bas, GAIN,
+// égaliseur, AUX, FX, PAN, PFL, fader.
 class ChannelStrip final : public BoundPanel
 {
 public:
-    static constexpr int kCompactWidth = 74, kExtendedWidth = 112;
+    static constexpr int kWidth = 74;
 
     ChannelStrip (ConsoleController&, int channel);
 
-    void setExtended (bool);
     void refresh() override;
     void resized() override;
     void paint (juce::Graphics&) override;
@@ -21,26 +23,20 @@ public:
     std::function<void (RackId)> onOpenRack;
 
 private:
-    struct Routes { size_t ch; template <typename S> auto& operator() (S& s) const { return s.channels[ch].routes; } };
-
     void showChannelMenu();
     void showInsertMenu();
     void rename();
 
     const int channel;
     const bool stereo;
-    bool extended = false;
-    juce::String fullName;
 
     juce::TextButton title;
     LedButton pad, lowCut, usb, pre, mute, solo, pfl;
     juce::TextButton inserts { "INS" };
-    LabelledKnob gain, high, mid, low, aux, pan;
-    std::array<std::unique_ptr<LabelledKnob>, kNumFxBuses> fx;
+    LabelledKnob gain, high, mid, low, aux, fx, pan;
     Led peak;
     juce::uint32 peakSince = 0;
     Fader fader;
     LedMeter meter { 1 };
-    RouteButtons<Routes> routes;
 };
 } // namespace c1202::ui

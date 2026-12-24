@@ -47,8 +47,8 @@ Au-delà de 16 384 échantillons de latence pour un slot, la compensation s'arr�
 
 ## Écarts avec la console d'origine
 
-- **Ajouts** : MUTE et SOLO par voie, FX 2 à 4, inserts, matrice A1–B3. Seuls MUTE, SOLO et INS
-  apparaissent dans la vue « Console fidèle ».
+- **Ajouts** : le mixeur en colonnes, MUTE et SOLO par voie, FX 2 à 4, inserts, matrice A1–B3. Seuls
+  MUTE, SOLO et INS apparaissent dans la vue « Console fidèle ».
 - **GAIN** : −10 à +34 dB, la course « ligne ». La préamplification micro reste celle de la carte son.
 - **+48 V** : simple témoin. Aucune interface logicielle standard ne commande l'alimentation fantôme.
 - **À confirmer** sur la console ou son manuel complet : valeur du PAD, seuils des LED, ordre des 16

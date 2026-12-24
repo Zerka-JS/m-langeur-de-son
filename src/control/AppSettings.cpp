@@ -10,7 +10,8 @@ std::string AppSettings::toJson() const
 {
     return Json { { "devices", { { "inputs", devices.inputs }, { "outputs", devices.outputs } } },
                   { "pluginFolders", pluginFolders },
-                  { "extendedView", extendedView },
+                  { "consoleView", consoleView },
+                  { "rackShown", rackShown },
                   { "rackDetached", rackDetached } }
         .dump (2, ' ', false, Json::error_handler_t::replace);
 }
@@ -41,7 +42,8 @@ AppSettings AppSettings::fromJson (std::string_view text)
         readStrings (*d, "outputs", [&s] (size_t i, std::string v) { if (i < s.devices.outputs.size()) s.devices.outputs[i] = std::move (v); });
     }
     readStrings (root, "pluginFolders", [&s] (size_t, std::string v) { s.pluginFolders.push_back (std::move (v)); });
-    readBool ("extendedView", s.extendedView);
+    readBool ("consoleView", s.consoleView);
+    readBool ("rackShown", s.rackShown);
     readBool ("rackDetached", s.rackDetached);
     return s;
 }
