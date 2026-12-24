@@ -235,6 +235,11 @@ bool StudioView::handleKey (const juce::KeyPress& key)
     else if (ctrl ('v'))                   timeline.paste();
     else if (ctrl ('a'))                   timeline.selectAll();
     else if (ctrl ('i'))                   importFiles();
+    // Ici, on travaille sur le projet ; la scène de la console garde son menu.
+    else if (ctrl ('s'))                   saveProject (false);
+    else if (key == KeyPress ('s', juce::ModifierKeys::commandModifier | juce::ModifierKeys::shiftModifier, 0)) saveProject (true);
+    else if (ctrl ('o'))                   offerToSave ([this] { openProject(); });
+    else if (ctrl ('n'))                   offerToSave ([this] { newProject(); });
     else return false;
     return true;
 }
@@ -264,10 +269,10 @@ void StudioView::toggleRecording()
 void StudioView::showProjectMenu()
 {
     juce::PopupMenu menu;
-    menu.addItem ("Nouveau projet", [this] { offerToSave ([this] { newProject(); }); });
-    menu.addItem ("Ouvrir...", [this] { offerToSave ([this] { openProject(); }); });
+    menu.addItem ("Nouveau projet   Ctrl+N", [this] { offerToSave ([this] { newProject(); }); });
+    menu.addItem ("Ouvrir...   Ctrl+O", [this] { offerToSave ([this] { openProject(); }); });
     menu.addSeparator();
-    menu.addItem ("Enregistrer le projet", [this] { saveProject (false); });
+    menu.addItem ("Enregistrer le projet   Ctrl+S", [this] { saveProject (false); });
     menu.addItem ("Enregistrer le projet sous...", [this] { saveProject (true); });
     menu.addSeparator();
     const bool idle = studio.exporting() == nullptr && studio.project().end() > 0.0;

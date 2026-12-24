@@ -173,6 +173,7 @@ d'une commande à l'autre · **F12 couper ou remettre le son**, dans toutes les 
 | Espace · R · Début | lecture ou arrêt · enregistrer · retour au début |
 | S · Suppr · Ctrl+D | couper à la tête de lecture · supprimer · dupliquer |
 | Ctrl+Z · Ctrl+Y | annuler · rétablir |
+| Ctrl+S · Ctrl+O · Ctrl+N | enregistrer, ouvrir, nouveau : dans le studio, ils portent sur le **projet** et non sur la scène |
 | Ctrl+C · Ctrl+V · Ctrl+A · Ctrl+I | copier · coller · tout sélectionner · importer |
 | L · C · M · F | boucle · métronome · mixage des pistes · tout voir |
 
