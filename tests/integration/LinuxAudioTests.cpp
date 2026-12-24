@@ -5,8 +5,10 @@
 #define DOCTEST_CONFIG_IMPLEMENT
 #include <doctest/doctest.h>
 
-#include "TestHelpers.h"
+#include "AudioHelpers.h"
 #include "control/ConsoleController.h"
+#include "control/DjController.h"
+#include "control/StudioController.h"
 #include "routing/linux/PipeWireJackBackend.h"
 
 #include <cstdlib>
@@ -241,6 +243,103 @@ TEST_CASE ("PipeWire : sans serveur, l'état est clair, puis la connexion se fai
     app.console.stop();
     std::this_thread::sleep_for (200ms);
     CHECK (std::system ("pw-cli ls Node | grep -q console1202") != 0);
+}
+
+TEST_CASE ("PipeWire : les platines et le studio sortent des haut-parleurs, et une prise s'enregistre" * doctest::skip (! commandExists ("wireplumber")))
+{
+    const auto tone = [] (float amplitude, double frequency)
+    {
+        auto audio = std::make_shared<AudioData>();
+        audio->sampleRate = 48000.0;
+        for (int i = 0; i < 48000 * 20; ++i)
+            audio->channels[0].push_back (amplitude * (float) std::sin (2.0 * 3.141592653589793 * frequency * i / 48000.0));
+        return audio;
+    };
+    test::FakeFiles disk;
+    disk.files["platine"] = tone (0.4f, 997.0);
+    disk.files["piste"]   = tone (0.2f, 440.0);
+
+    // Même ordre que dans l'application : les invités vivent plus longtemps que l'audio.
+    DjEngine djEngine;
+    StudioEngine studioEngine;
+    PipeWireServer server;
+    server.start();
+    App app;
+    app.console.engine().addGuest (djEngine);
+    app.console.engine().addGuest (studioEngine);
+    MediaPool media (disk.decoder());
+    DjController dj (djEngine, media);
+    StudioController studio (studioEngine, app.console.engine(), media, (scratch / "prises").string());
+    app.console.start();
+    REQUIRE (app.waitRunning());
+    const auto pump = [&] { app.console.pump(); dj.pump(); studio.pump(); };
+    const auto listen = [&] (std::chrono::milliseconds duration)
+    {
+        for (const auto end = std::chrono::steady_clock::now() + duration; std::chrono::steady_clock::now() < end; std::this_thread::sleep_for (10ms))
+            pump();
+    };
+    const auto speakers = [&] (const char* name)
+    {
+        const auto file = scratch / name;
+        Child recorder ({ "pw-cat", "--record", "--target", "fake.speakers", "-P", "stream.capture.sink=true", "--format", "s16", file });
+        listen (1300ms);
+        recorder.stop (SIGINT);
+        return wavPeak (file);
+    };
+
+    // --- Platine A, par la voie 9/10 ---
+    REQUIRE (dj.load (0, "platine"));
+    REQUIRE (waitUntil ([&] { pump(); return dj.deck (0).isLoaded(); }));
+    dj.edit (0, [] (DjDeck& d) { d.trimDb = 0.0f; }); // sans l'égalisation automatique des volumes
+    dj.togglePlay (0);
+    listen (200ms);
+    CHECK (speakers ("platine.wav") == doctest::Approx (0.4f).epsilon (0.03));
+
+    // --- Le studio enregistre cette voie pendant qu'elle joue ---
+    studio.edit ("Piste", [] (StudioProject& p)
+    {
+        auto* t  = p.addTrack ("Prise");
+        t->input = { RecordSource::Kind::channel, 7 };
+        t->armed = true;
+    });
+    std::string error;
+    REQUIRE_MESSAGE (studio.startRecording (error), error);
+    listen (1000ms);
+    studio.stop();
+    REQUIRE (waitUntil ([&] { pump(); return ! studio.isRecording() && ! studio.project().tracks[0].clips.empty(); }));
+    const auto take = studio.project().tracks[0].clips[0];
+    CHECK (take.length == doctest::Approx (1.0).epsilon (0.2));
+    const auto audio = test::readWav (take.path);
+    float peak = 0.0f;
+    for (const float x : audio.channels[0])
+        peak = std::max (peak, std::abs (x));
+    CHECK (peak == doctest::Approx (0.4f).epsilon (0.03));
+    dj.stopAll();
+
+    // --- Une piste du studio, par le retour USB ---
+    StudioProject project;
+    const auto track = project.addTrack ("Piste")->id;
+    StudioClip clip;
+    clip.path   = "piste";
+    clip.length = 20.0;
+    project.addClip (track, clip);
+    studio.open (project);
+    REQUIRE (waitUntil ([&] { pump(); return studio.media ("piste") != nullptr && studio.media ("piste")->isReady(); }));
+    studio.play();
+    listen (200ms);
+    CHECK (speakers ("piste.wav") == doctest::Approx (0.2f).epsilon (0.03));
+
+    // --- COUPER TOUT : silence, mais la lecture avance ; puis tout revient ---
+    app.console.setPanic (true);
+    listen (200ms);
+    CHECK (speakers ("coupe.wav") < 0.001f);
+    CHECK (studio.isPlaying());
+    app.console.setPanic (false);
+    listen (200ms);
+    CHECK (speakers ("retour.wav") == doctest::Approx (0.2f).epsilon (0.03));
+
+    app.console.stop();
+    studio.shutdown();
 }
 
 TEST_CASE ("JACK : repli quand PipeWire est absent" * doctest::skip (! commandExists ("jackd")))
