@@ -60,7 +60,10 @@ else()
 endif()
 
 if(CONSOLE1202_BUILD_APP)
-    add_subdirectory(src/app)
+    add_subdirectory(src/host)
+    if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/src/app/CMakeLists.txt")
+        add_subdirectory(src/app)
+    endif()
 endif()
 
 if(CONSOLE1202_BUILD_TESTS)
