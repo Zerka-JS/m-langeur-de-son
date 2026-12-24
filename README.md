@@ -1,4 +1,6 @@
-# Console 1202
+<img src="assets/logo.svg" width="112" alt="Logo : un M dont les jambes sont deux faders">
+
+# Mixeur 2027
 
 Console de mixage virtuelle pour Windows et Linux, d'après l'ergonomie de la **the t.mix
 xmix 1202 FX USB**, avec un rack d'effets VST2/VST3.
@@ -25,7 +27,7 @@ cmake --build build --config Release
 ```
 
 Paquets à installer, options et dépannage : [docs/BUILD.md](docs/BUILD.md). Pour découvrir
-l'interface sans moteur audio : `Console1202 --demo`, ou `--demo-banana` pour la voir avec les
+l'interface sans moteur audio : `Mixeur2027 --demo`, ou `--demo-banana` pour la voir avec les
 entrées et les bus de Banana.
 
 ## Documentation

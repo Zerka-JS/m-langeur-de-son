@@ -12,7 +12,7 @@ Steinberg ne délivre plus de licence VST2 depuis 2018 et son SDK ne peut pas ê
 dépôt ne le contient donc pas, et n'indique pas où le trouver.
 
 - Sans SDK : VST3 seul. L'application le dit dans Réglages, et une scène contenant un VST2 reste lisible.
-- Avec un SDK obtenu sous une licence encore valable : `-DCONSOLE1202_VST2_SDK_DIR=<dossier>`.
+- Avec un SDK obtenu sous une licence encore valable : `-DMIXEUR2027_VST2_SDK_DIR=<dossier>`.
 
 Le code VST2 passe par JUCE, comme le VST3, mais **il n'a pas été compilé ni testé** faute de SDK.
 
@@ -30,7 +30,7 @@ Les plugins VST Linux dessinent dans une fenêtre X11 que l'hôte leur fournit. 
 | | Qui la fixe | Où la changer |
 |---|---|---|
 | Windows | le pilote de la sortie A1 de Voicemeeter | Menu > System Settings de Voicemeeter |
-| Linux | PipeWire ; l'application demande 512 échantillons | `PIPEWIRE_LATENCY=128/48000 Console1202` |
+| Linux | PipeWire ; l'application demande 512 échantillons | `PIPEWIRE_LATENCY=128/48000 Mixeur2027` |
 
 À 48 kHz, un bloc de 512 dure 10,7 ms, un bloc de 128, 2,7 ms. Plus il est court, moins un plugin a
 de temps pour calculer. La console n'ajoute aucun bloc ; la barre d'état affiche la latence des effets.

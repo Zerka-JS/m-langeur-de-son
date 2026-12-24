@@ -6,15 +6,24 @@
 #include "routing/SimulatedBackend.h"
 #include "ui/MainView.h"
 
+#include <Assets.h>
+
 #include <csignal>
 
 namespace c1202
 {
 namespace
 {
+constexpr const char* kRunningMarker = "session-en-cours";
+
 juce::File dataFolder (bool demo)
 {
-    return juce::File::getSpecialLocation (juce::File::userApplicationDataDirectory).getChildFile (demo ? "Console1202-demo" : "Console1202");
+    const auto root   = juce::File::getSpecialLocation (juce::File::userApplicationDataDirectory);
+    const auto folder = root.getChildFile (demo ? "Mixeur2027-demo" : "Mixeur2027");
+    // L'application s'appelait « Console 1202 » : on reprend ses réglages, sans toucher aux originaux.
+    if (const auto previous = root.getChildFile ("Console1202"); ! demo && ! folder.exists() && previous.isDirectory() && previous.copyDirectoryTo (folder))
+        folder.getChildFile (kRunningMarker).deleteFile();
+    return folder;
 }
 
 // Textes du sélecteur de fichiers de JUCE, utilisé sous Linux quand ni zenity ni kdialog n'est installé.
@@ -48,8 +57,8 @@ volatile std::sig_atomic_t stopRequested = 0;
 class Application final : public juce::JUCEApplication, private juce::Timer
 {
 public:
-    const juce::String getApplicationName() override { return "Console 1202"; }
-    const juce::String getApplicationVersion() override { return CONSOLE1202_VERSION; }
+    const juce::String getApplicationName() override { return "Mixeur 2027"; }
+    const juce::String getApplicationVersion() override { return MIXEUR2027_VERSION; }
 
     // Une seule console à la fois : deux instances se disputeraient les inserts et les périphériques
     // virtuels. L'analyse de plugins et la démonstration ne sont pas concernées.
@@ -129,7 +138,7 @@ private:
     {
     public:
         explicit Window (juce::Component& content)
-            : juce::DocumentWindow ("Console 1202", ui::colour::chassis, juce::DocumentWindow::allButtons)
+            : juce::DocumentWindow ("Mixeur 2027", ui::colour::chassis, juce::DocumentWindow::allButtons)
         {
             setUsingNativeTitleBar (true);
             setContentNonOwned (&content, true);
@@ -142,6 +151,8 @@ private:
                 area = area.withSize (std::min (getWidth(), (int) display->userBounds.getWidth()), std::min (getHeight(), (int) display->userBounds.getHeight() - 30));
             centreWithSize (area.getWidth(), area.getHeight());
             setVisible (true);
+            if (auto* peer = getPeer()) // Linux ; sous Windows, l'icône vient du .exe
+                peer->setIcon (juce::ImageFileFormat::loadFrom (assets::logo512_png, assets::logo512_pngSize));
         }
         void closeButtonPressed() override { juce::JUCEApplication::getInstance()->systemRequestedQuit(); }
         // Quand aucune commande n'a le focus, JUCE envoie les touches à la fenêtre.
@@ -150,7 +161,7 @@ private:
 
     juce::File settingsFile() const { return folder.getChildFile ("settings.json"); }
     juce::File sessionFile() const { return folder.getChildFile ("session.json"); }
-    juce::File runningMarker() const { return folder.getChildFile ("session-en-cours"); }
+    juce::File runningMarker() const { return folder.getChildFile (kRunningMarker); }
 
     static void write (const juce::File& file, const std::string& text) { file.replaceWithText (juce::String::fromUTF8 (text.c_str()), false, false, "\n"); }
     void saveSettings() { write (settingsFile(), settings.toJson()); }

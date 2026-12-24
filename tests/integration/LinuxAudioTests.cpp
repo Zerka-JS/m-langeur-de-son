@@ -1,7 +1,7 @@
 // Tests sur de VRAIS serveurs audio (PipeWire + WirePlumber, puis JACK en mode « dummy »), lancés
 // dans un environnement privé : la session audio de l'utilisateur n'est jamais touchée.
 //
-// À lancer par CTest, ou à la main :  dbus-run-session -- ./console1202_linux_audio_tests
+// À lancer par CTest, ou à la main :  dbus-run-session -- ./mixeur2027_linux_audio_tests
 #define DOCTEST_CONFIG_IMPLEMENT
 #include <doctest/doctest.h>
 
@@ -191,11 +191,11 @@ TEST_CASE ("PipeWire : sans serveur, l'état est clair, puis la connexion se fai
 
     // --- Une application joue dans l'entrée virtuelle VAIO : voie 7/8, routée vers A1 et B1 ---
     {
-        Child player ({ "pw-cat", "--playback", "--target", "console1202.vaio", wav });
+        Child player ({ "pw-cat", "--playback", "--target", "mixeur2027.vaio", wav });
         REQUIRE (waitUntil ([&] { app.console.pump(); return app.console.levels().strips[5].left > 0.4f; }));
         {
             // --- Et une autre enregistre depuis le micro virtuel B1 ---
-            Child recorder ({ "pw-cat", "--record", "--target", "console1202.b1", "--format", "s16", recorded });
+            Child recorder ({ "pw-cat", "--record", "--target", "mixeur2027.b1", "--format", "s16", recorded });
             const auto levels = app.listen (1200ms);
             recorder.stop (SIGINT);
             CHECK (levels.strips[5].left == doctest::Approx (0.5f).epsilon (0.03));
@@ -215,7 +215,7 @@ TEST_CASE ("PipeWire : sans serveur, l'état est clair, puis la connexion se fai
     // --- A1 arrive bien jusqu'aux haut-parleurs : enregistrement de leur moniteur ---
     {
         app.console.edit ([] (ConsoleState& s) { s.channels[6].faderDb = 0.0f; });
-        Child player ({ "pw-cat", "--playback", "--target", "console1202.vaio", wav });
+        Child player ({ "pw-cat", "--playback", "--target", "mixeur2027.vaio", wav });
         const auto speakers = scratch / "speakers.wav";
         Child recorder ({ "pw-cat", "--record", "--target", "fake.speakers", "-P", "stream.capture.sink=true", "--format", "s16", speakers });
         app.listen (1500ms);
@@ -232,15 +232,15 @@ TEST_CASE ("PipeWire : sans serveur, l'état est clair, puis la connexion se fai
     CHECK (app.backend.connectionCount() == connections + 1);
     CHECK (app.backend.params().strips[5].routes[A1]);
     {
-        Child player ({ "pw-cat", "--playback", "--target", "console1202.vaio", wav });
+        Child player ({ "pw-cat", "--playback", "--target", "mixeur2027.vaio", wav });
         CHECK (waitUntil ([&] { app.console.pump(); return app.console.levels().buses[A1].left > 0.4f; }));
     }
 
     // --- En quittant, aucun périphérique virtuel ne reste derrière nous ---
-    CHECK (std::system ("pw-cli ls Node | grep -q console1202") == 0);
+    CHECK (std::system ("pw-cli ls Node | grep -q mixeur2027") == 0);
     app.console.stop();
     std::this_thread::sleep_for (200ms);
-    CHECK (std::system ("pw-cli ls Node | grep -q console1202") != 0);
+    CHECK (std::system ("pw-cli ls Node | grep -q mixeur2027") != 0);
 }
 
 TEST_CASE ("JACK : repli quand PipeWire est absent" * doctest::skip (! commandExists ("jackd")))
@@ -256,7 +256,7 @@ TEST_CASE ("JACK : repli quand PipeWire est absent" * doctest::skip (! commandEx
     CHECK (app.backend.status().blockSize == 256);
     CHECK_FALSE (app.backend.capabilities().providesVirtualDevices);
     CHECK (app.backend.devices().size() == 2);
-    CHECK (std::system ("jack_lsp -c 2>/dev/null | grep -A1 system:playback_1 | grep -q Console1202:A1_L") == 0);
+    CHECK (std::system ("jack_lsp -c 2>/dev/null | grep -A1 system:playback_1 | grep -q Mixeur2027:A1_L") == 0);
 
     server.reset();
     REQUIRE (waitUntil ([&] { return ! app.backend.status().isConnected(); }));
@@ -268,7 +268,7 @@ TEST_CASE ("JACK : repli quand PipeWire est absent" * doctest::skip (! commandEx
 int main (int argc, char** argv)
 {
     // Environnement privé : socket, configuration et état à part de ceux de l'utilisateur.
-    auto pattern = (fs::temp_directory_path() / "console1202-audio-XXXXXX").string();
+    auto pattern = (fs::temp_directory_path() / "mixeur2027-audio-XXXXXX").string();
     scratch = mkdtemp (pattern.data());
     fs::permissions (scratch, fs::perms::owner_all);
     for (const auto* name : { "XDG_RUNTIME_DIR", "XDG_CONFIG_HOME", "XDG_STATE_HOME" })
@@ -284,7 +284,7 @@ int main (int argc, char** argv)
     writeConfig ("bluetooth.lua.d/51-test.lua", "bluez_monitor.enabled = false\nbluez_monitor.properties[\"with-logind\"] = false\n");  // 0.4
     writeConfig ("wireplumber.conf.d/51-test.conf", "wireplumber.profiles = { main = { hardware.bluetooth = disabled } }\n"); // 0.5
 
-    setenv ("JACK_DEFAULT_SERVER", ("console1202-" + std::to_string (getpid())).c_str(), 1);
+    setenv ("JACK_DEFAULT_SERVER", ("mixeur2027-" + std::to_string (getpid())).c_str(), 1);
 
     doctest::Context context (argc, argv);
     const int result = context.run();

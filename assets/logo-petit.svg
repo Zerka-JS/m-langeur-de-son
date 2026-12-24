@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- Version pour 16 à 32 pixels : traits plus épais, sans détails. -->
+  <defs>
+    <linearGradient id="fond" x1="0" y1="0" x2="0" y2="512" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#3b424d"/><stop offset="1" stop-color="#14161a"/></linearGradient>
+    <linearGradient id="trait" x1="0" y1="89.0" x2="0" y2="427.0" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#cfd5dd"/></linearGradient>
+    <linearGradient id="rouge" x1="0" y1="295.0" x2="0" y2="381.0" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#ff7a66"/><stop offset="1" stop-color="#dd3b2c"/></linearGradient>
+    <linearGradient id="bleu" x1="0" y1="231.0" x2="0" y2="317.0" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#6cc3f5"/><stop offset="1" stop-color="#2f8fd3"/></linearGradient>
+  </defs>
+  <rect x="0" y="0" width="512" height="512" rx="96" fill="url(#fond)"/>
+  <path d="M126 396 V120 L256 228 L386 120 V396" fill="none" stroke="url(#trait)" stroke-width="62" stroke-linejoin="round" stroke-linecap="round"/>
+  <rect x="46.0" y="282.0" width="160" height="112" rx="31" fill="url(#fond)"/>
+  <rect x="59.0" y="295.0" width="134" height="86" rx="18" fill="url(#rouge)"/>
+  <rect x="306.0" y="218.0" width="160" height="112" rx="31" fill="url(#fond)"/>
+  <rect x="319.0" y="231.0" width="134" height="86" rx="18" fill="url(#bleu)"/>
+</svg>

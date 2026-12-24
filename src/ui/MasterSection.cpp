@@ -183,13 +183,6 @@ void MasterSection::paint (juce::Graphics& g)
     // Le nom reste sous les boîtes, là où la console porte son modèle.
     auto badge = usbBox.withTop (usbBox.getBottom()).withBottom (getHeight() - 8);
     if (badge.getHeight() > 60)
-    {
-        g.setColour (colour::silkscreen);
-        g.setFont (font (30.0f, true));
-        g.drawText ("1202", badge.withTrimmedBottom (badge.getHeight() / 2), juce::Justification::centredBottom);
-        g.setColour (colour::accent);
-        g.setFont (font (15.0f, true));
-        g.drawText ("FX  USB", badge.withTrimmedTop (badge.getHeight() / 2), juce::Justification::centredTop);
-    }
+        drawBrand (g, badge.withSizeKeepingCentre (badge.getWidth(), std::min (badge.getHeight(), 110)));
 }
 } // namespace c1202::ui

@@ -44,7 +44,7 @@ std::shared_ptr<IRackEffect> PluginHost::loadPlugin (SlotState& slot, std::strin
     }
     if (slot.plugin.format == "VST" && ! kVst2Supported)
     {
-        error = "Cette version de Console 1202 est compilée sans la prise en charge de VST2.";
+        error = "Cette version de Mixeur 2027 est compilée sans la prise en charge de VST2.";
         return nullptr;
     }
     const auto* found = knownPlugins.find (slot.plugin);

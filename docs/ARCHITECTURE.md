@@ -83,9 +83,9 @@ La correspondance est la même partout :
 | Voies 1 à 3 | 1 à 3 | Hardware Input 1-3 | Hardware Input 1-3 | entrées choisies dans Réglages |
 | Voies 4 et 5 | 4 et 5 | Hardware Input 4-5 | absents | idem |
 | Voie 6 | aucun | à affecter (clic sur l'entrée de la voie) | idem | idem |
-| Voie 7/8 | 6 | Voicemeeter Input (VAIO) | Voicemeeter Input (VAIO) | « Console 1202 - Entrée virtuelle (VAIO) » |
-| Voie 9/10 | 7 | Voicemeeter AUX Input | Voicemeeter AUX Input | « Console 1202 - Entrée AUX » |
-| Retour USB / 2-TRACK | 8 | VAIO3 | absent | « Console 1202 - Entrée VAIO3 / USB » |
+| Voie 7/8 | 6 | Voicemeeter Input (VAIO) | Voicemeeter Input (VAIO) | « Mixeur 2027 - Entrée virtuelle (VAIO) » |
+| Voie 9/10 | 7 | Voicemeeter AUX Input | Voicemeeter AUX Input | « Mixeur 2027 - Entrée AUX » |
+| Retour USB / 2-TRACK | 8 | VAIO3 | absent | « Mixeur 2027 - Entrée VAIO3 / USB » |
 
 L MIX R = A1, PHONES/CTRL ROOM = A2, AUX SEND = A3, USB OUT = B1 : ces quatre bus existent dans les
 deux éditions. Ces rôles se changent dans le mixeur, en cliquant sur le nom d'un bus.
@@ -155,7 +155,11 @@ l'emporte. L'isoler demanderait un processus par plugin, avec au moins un bloc d
 | `settings.json` | périphériques, dossiers de plugins, disposition | non |
 | `plugins.xml` | catalogue et liste noire | non |
 
-Les trois derniers sont dans `%APPDATA%\Console1202` ou `~/.config/Console1202`.
+Les trois derniers sont dans `%APPDATA%\Mixeur2027` ou `~/.config/Mixeur2027`.
+
+L'application s'est d'abord appelée « Console 1202 ». Au premier lancement, elle copie les réglages de
+l'ancien dossier `Console1202`. Le format de scène garde son identifiant `console1202.scene`, et le code
+son espace de noms `c1202` : les scènes déjà enregistrées s'ouvrent toujours.
 
 ### Portabilité des scènes
 

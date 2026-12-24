@@ -34,9 +34,9 @@ std::unique_ptr<AudioGraph> createJackGraph();     // nullptr si libjack est abs
 
 // Noms visibles dans les réglages de son du bureau.
 inline constexpr std::array<const char*, kNumVirtualStrips> kVirtualInputLabels {
-    "Console 1202 - Entrée virtuelle (VAIO)", "Console 1202 - Entrée AUX", "Console 1202 - Entrée VAIO3 / USB"
+    "Mixeur 2027 - Entrée virtuelle (VAIO)", "Mixeur 2027 - Entrée AUX", "Mixeur 2027 - Entrée VAIO3 / USB"
 };
 inline constexpr std::array<const char*, kNumVirtualBuses> kVirtualOutputLabels {
-    "Console 1202 - Sortie B1", "Console 1202 - Sortie B2", "Console 1202 - Sortie B3"
+    "Mixeur 2027 - Sortie B1", "Mixeur 2027 - Sortie B2", "Mixeur 2027 - Sortie B3"
 };
 } // namespace c1202::linuxaudio
