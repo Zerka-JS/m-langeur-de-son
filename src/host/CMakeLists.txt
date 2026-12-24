@@ -12,8 +12,7 @@ target_link_libraries(console1202_host
     PRIVATE
         juce::juce_audio_processors
         juce::juce_gui_basics
-        juce::juce_recommended_config_flags
-        juce::juce_recommended_lto_flags)
+        juce::juce_recommended_config_flags)
 
 target_compile_definitions(console1202_host PUBLIC
     JUCE_PLUGINHOST_VST3=1

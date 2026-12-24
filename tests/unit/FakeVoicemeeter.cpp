@@ -97,7 +97,8 @@ Long C1202_VMR_CALL callbackRegister (Long mode, vmr::AudioCallback cb, void* us
     auto& f = self();
     if (f.otherAppUsesInserts)
     {
-        std::strcpy (client, "AutreAppli");
+        constexpr std::string_view other = "AutreAppli";
+        client[other.copy (client, 63)] = 0;
         return 1;
     }
     if (mode != (vmr::modeInputInsert | vmr::modeOutputInsert))
