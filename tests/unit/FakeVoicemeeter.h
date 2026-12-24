@@ -1,0 +1,58 @@
+// Faux Voicemeeter : reproduit le comportement documenté de l'API Remote (paramètres nommés, drapeau
+// « dirty », retard de prise en compte des écritures, callbacks audio), sans aucun code de VB-Audio.
+#pragma once
+
+#include "routing/voicemeeter/VmrApi.h"
+
+#include <atomic>
+#include <functional>
+#include <map>
+#include <memory>
+#include <mutex>
+#include <string>
+#include <vector>
+
+namespace c1202::test
+{
+class FakeVoicemeeter
+{
+public:
+    FakeVoicemeeter();
+    ~FakeVoicemeeter();
+
+    std::function<std::unique_ptr<vmr::ILibrary> (std::string&)> loader();
+
+    // --- Ce que ferait l'utilisateur ---
+    void launch (int edition = vmr::editionPotato);
+    void quit();
+    void userChanges (const std::string& name, float value); // geste dans la fenêtre de Voicemeeter
+
+    // --- Observation ---
+    float value (const std::string& name);
+    int writeCount (const std::string& name);
+
+    // Fait passer un bloc audio. Entrées et sorties : 34 et 64 canaux.
+    void runAudio (int samples = 256, int sampleRate = 48000);
+    void sendCommand (vmr::CallbackCommand);
+
+    std::vector<std::vector<float>> strips { 34, std::vector<float> (4096, 0.0f) };
+    std::vector<std::vector<float>> stripsOut { 34, std::vector<float> (4096, 0.0f) };
+    std::vector<std::vector<float>> buses { 64, std::vector<float> (4096, 0.0f) };
+    std::vector<std::vector<float>> busesOut { 64, std::vector<float> (4096, 0.0f) };
+
+    std::atomic<bool> installed { true }, running { false }, otherAppUsesInserts { false };
+    std::atomic<int> edition { vmr::editionPotato }, logins { 0 }, logouts { 0 }, launches { 0 }, starts { 0 };
+    std::atomic<bool> callbackActive { false };
+
+    // Interne, public pour les fonctions C.
+    std::mutex mutex;
+    struct Parameter { float value = 0.0f, previous = 0.0f; int staleReads = 0, writes = 0; };
+    std::map<std::string, Parameter> parameters;
+    std::map<std::string, std::string> strings;
+    bool dirty = false;
+    vmr::AudioCallback callback = nullptr;
+    void* callbackUser = nullptr;
+    vmr::Functions functions;
+    static FakeVoicemeeter* instance;
+};
+} // namespace c1202::test

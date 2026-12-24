@@ -1,0 +1,11 @@
+/build*/
+/out/
+/.vs/
+/.vscode/
+/.idea/
+/CMakeUserPresets.json
+/.cache/
+compile_commands.json
+*.user
+# SDK tiers jamais versionnés (licences)
+/third_party/vst2sdk/
