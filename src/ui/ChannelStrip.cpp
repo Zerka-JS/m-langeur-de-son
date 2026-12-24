@@ -100,7 +100,7 @@ void ChannelStrip::refresh()
     const float level = console.engine().readChannelPeak (channel);
     meter.push (level);
     const auto now = juce::Time::getMillisecondCounter();
-    if (level > juce::Decibels::decibelsToGain (spec::kPeakLedDb))
+    if (level > dbToGain (spec::kPeakLedDb))
         peakSince = now;
     peak.setOn (peakSince != 0 && now - peakSince < 300);
 }
@@ -140,8 +140,7 @@ void ChannelStrip::resized()
     {
         for (size_t b = 1; b < fx.size(); ++b)
             fx[b]->setBounds (side.removeFromTop (kKnobHeight));
-        side.removeFromTop (14);
-        routes.setBounds (side.withTrimmedLeft (3));
+        routes.setBounds (side.withTrimmedLeft (3).removeFromBottom (8 * 27)); // en face du fader
     }
 
     peak.setBounds (area.removeFromTop (14).withTrimmedLeft (14));
@@ -156,7 +155,7 @@ void ChannelStrip::paint (juce::Graphics& g)
     g.fillRect (getLocalBounds());
     g.setColour (colour::line);
     g.drawVerticalLine (getWidth() - 1, 0.0f, (float) getHeight());
-    for (const auto* k : { &gain, &low, static_cast<const LabelledKnob*> (fx[0].get()) }) // séparations de sections
+    for (const LabelledKnob* k : std::initializer_list<const LabelledKnob*> { &gain, &low, fx[0].get() }) // séparations de sections
         g.drawHorizontalLine (k->getBottom(), 6.0f, (float) (kCompactWidth - 6));
 }
 

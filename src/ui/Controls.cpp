@@ -60,7 +60,7 @@ ValueControl::ValueControl (const juce::String& name, Range r) : range (std::mov
     onValueChange = [this]
     {
         if (onEdit)
-            onEdit (range.fromPosition ((float) getValue()));
+            onEdit (std::round (range.fromPosition ((float) getValue()) * 100.0f) / 100.0f); // au centième : lisible dans les scènes
     };
 }
 
@@ -181,7 +181,7 @@ void Fader::paint (juce::Graphics& g)
 }
 
 // --- Boutons et témoins ---------------------------------------------------------------------
-LedButton::LedButton (const juce::String& text, const juce::String& description, juce::Colour on) : juce::TextButton (text)
+LedButton::LedButton (const juce::String& caption, const juce::String& description, juce::Colour on) : juce::TextButton (caption)
 {
     setTooltip (description);
     setTitle (description);

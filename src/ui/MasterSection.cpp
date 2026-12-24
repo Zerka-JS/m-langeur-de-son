@@ -37,7 +37,7 @@ MasterSection::MasterSection (ConsoleController& c)
       fxOn ("ON", "Effet en service", colour::ledGreen),
       mainMute ("MUTE", "Couper L MIX R", colour::ledRed),
       usbMute ("MUTE", "Couper le retour USB / 2-TRACK", colour::ledRed),
-      program ("1 – 16", utf8 ("Programme d'effet"), programRange(), colour::knobMaster),
+      program (utf8 ("1 – 16"), utf8 ("Programme d'effet"), programRange(), colour::knobMaster),
       parameter ("PARAMETER", "PARAMETER", percent(), colour::knobMaster),
       auxSend ("AUX SEND", "AUX SEND", ValueControl::send (0.0f), colour::knobAux),
       fxSend ("FX SEND", "FX SEND", ValueControl::send (0.0f), colour::knobFx),
@@ -49,10 +49,6 @@ MasterSection::MasterSection (ConsoleController& c)
       fxRoutes (c, "Retour FX", {}, 4),
       usbRoutes (c, "Retour USB", {}, 4)
 {
-    program.setComponentID ("program");
-    program.knob.setName ("program");
-    fxOn.setName ("fxOn");
-
     bind (phantom, [] (auto& s) -> auto& { return s.master.phantom48V; });
     bind (fxOn, [] (auto& s) -> auto& { return s.fx[0].on; });
     bind (auxSend, [] (auto& s) -> auto& { return s.master.auxSendDb; });

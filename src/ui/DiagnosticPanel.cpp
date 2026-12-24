@@ -2,30 +2,6 @@
 
 namespace c1202::ui
 {
-// diagnose() peut attendre une réponse du système (service audio, base de registre) : il tourne à part.
-class DiagnosticPanel::Worker final : public juce::Thread
-{
-public:
-    explicit Worker (DiagnosticPanel& p) : juce::Thread ("Diagnostic"), backend (p.console.backend()), target (&p) { startThread(); }
-    ~Worker() override { stopThread (10000); }
-
-private:
-    void run() override
-    {
-        while (! threadShouldExit())
-        {
-            juce::MessageManager::callAsync ([safe = target, items = backend.diagnose()]() mutable
-            {
-                if (safe != nullptr)
-                    safe->update (std::move (items));
-            });
-            wait (1500);
-        }
-    }
-    IAudioRouterBackend& backend;
-    juce::Component::SafePointer<DiagnosticPanel> target;
-};
-
 namespace
 {
 juce::String actionText (RepairAction a)
@@ -47,25 +23,22 @@ DiagnosticPanel::DiagnosticPanel (ConsoleController& c) : console (c)
 {
     addChildComponent (close);
     close.onClick = [this] { setVisible (false); };
-    startTimerHz (2);
 }
-
-DiagnosticPanel::~DiagnosticPanel() = default;
 
 void DiagnosticPanel::setDismissable (bool d) { close.setVisible (d); }
 
 void DiagnosticPanel::visibilityChanged()
 {
     if (! isVisible())
-        worker.reset();
-    else if (worker == nullptr)
-        worker = std::make_unique<Worker> (*this);
+        return stopTimer();
+    timerCallback();
+    startTimer (1000);
 }
 
 void DiagnosticPanel::timerCallback()
 {
-    if (isVisible())
-        repaint (card.withHeight (90)); // message d'état
+    update (console.backend().diagnose());
+    repaint (card.withHeight (90)); // message d'état
 }
 
 void DiagnosticPanel::update (std::vector<DiagnosticItem> newItems)
@@ -90,8 +63,24 @@ void DiagnosticPanel::update (std::vector<DiagnosticItem> newItems)
 
 void DiagnosticPanel::perform (RepairAction action)
 {
-    if (! console.backend().repair (action) && action == RepairAction::openDownloadPage)
-        juce::URL ("https://voicemeeter.com/").launchInDefaultBrowser();
+    if (console.backend().repair (action))
+        return;
+    if (action == RepairAction::openDownloadPage)
+        juce::URL ("https://vb-audio.com/Voicemeeter/potato.htm").launchInDefaultBrowser();
+    else if (action == RepairAction::openSystemSoundSettings)
+    {
+       #if JUCE_WINDOWS
+        juce::Process::openDocument ("ms-settings:sound", {});
+       #else
+        for (const auto* tool : { "gnome-control-center sound", "systemsettings kcm_pulseaudio", "pavucontrol" })
+            if (juce::ChildProcess which; which.start (juce::StringArray { "which", juce::StringArray::fromTokens (tool, false)[0] }, 0)
+                                          && which.waitForProcessToFinish (1000) && which.getExitCode() == 0)
+            {
+                juce::ChildProcess().start (tool, 0);
+                return;
+            }
+       #endif
+    }
 }
 
 void DiagnosticPanel::resized()

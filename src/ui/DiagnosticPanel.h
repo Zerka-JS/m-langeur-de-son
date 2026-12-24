@@ -10,7 +10,6 @@ class DiagnosticPanel final : public juce::Component, private juce::Timer
 {
 public:
     explicit DiagnosticPanel (ConsoleController&);
-    ~DiagnosticPanel() override;
 
     void setDismissable (bool); // ouvert à la demande, alors que tout fonctionne
     void visibilityChanged() override;
@@ -19,13 +18,11 @@ public:
     void mouseDown (const juce::MouseEvent&) override {} // la console derrière ne réagit pas
 
 private:
-    class Worker;
     void timerCallback() override;
     void update (std::vector<DiagnosticItem>);
     void perform (RepairAction);
 
     ConsoleController& console;
-    std::unique_ptr<Worker> worker;
     std::vector<DiagnosticItem> items;
     std::vector<std::unique_ptr<juce::TextButton>> buttons;
     juce::TextButton close { "Fermer" };

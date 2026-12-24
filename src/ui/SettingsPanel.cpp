@@ -102,7 +102,7 @@ void SettingsPanel::refreshDevices()
         fill (outputs[i], false, i, assignments.outputs[i]);
 
     deviceNote.setText (editable ? utf8 ("Ces choix restent sur cette machine : ils ne sont pas enregistrés dans les scènes.")
-                                 : utf8 ("Le moteur audio n'est pas connecté."), juce::dontSendNotification);
+                                 : utf8 ("Pas de choix possible pour l'instant : moteur audio non connecté, ou simulation."), juce::dontSendNotification);
 }
 
 void SettingsPanel::refreshPlugins()

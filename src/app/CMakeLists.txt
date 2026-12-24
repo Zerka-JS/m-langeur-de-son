@@ -1,0 +1,22 @@
+juce_add_gui_app(Console1202
+    PRODUCT_NAME "Console1202"
+    VERSION ${PROJECT_VERSION}
+    BUNDLE_ID org.console1202.app)
+
+target_sources(Console1202 PRIVATE
+    Main.cpp
+    ../ui/ChannelStrip.cpp
+    ../ui/Controls.cpp
+    ../ui/DiagnosticPanel.cpp
+    ../ui/MainView.cpp
+    ../ui/MasterSection.cpp
+    ../ui/RackView.cpp
+    ../ui/SettingsPanel.cpp
+    ../ui/Theme.cpp)
+target_link_libraries(Console1202 PRIVATE console1202_host)
+target_compile_definitions(Console1202 PRIVATE CONSOLE1202_VERSION="${PROJECT_VERSION}")
+console1202_enable_warnings(Console1202)
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    include(GNUInstallDirs)
+    install(TARGETS Console1202 RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
+endif()

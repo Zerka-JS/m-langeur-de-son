@@ -119,4 +119,12 @@ void Theme::drawButtonBackground (juce::Graphics& g, juce::Button& button, const
     g.setColour (button.hasKeyboardFocus (false) ? colour::accent : colour::groove);
     g.drawRoundedRectangle (area, 3.0f, 1.0f);
 }
+
+void Theme::drawButtonText (juce::Graphics& g, juce::TextButton& button, bool, bool)
+{
+    // Sans les marges de JUCE, trop larges pour les petits boutons d'une tranche.
+    g.setFont (getTextButtonFont (button, button.getHeight()));
+    g.setColour (button.findColour (button.getToggleState() ? juce::TextButton::textColourOnId : juce::TextButton::textColourOffId).withMultipliedAlpha (button.isEnabled() ? 1.0f : 0.4f));
+    g.drawFittedText (button.getButtonText(), button.getLocalBounds().reduced (3, 1), juce::Justification::centred, 1, 0.8f);
+}
 } // namespace c1202::ui

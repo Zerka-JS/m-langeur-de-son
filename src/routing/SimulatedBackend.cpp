@@ -60,7 +60,7 @@ void SimulatedBackend::run (std::stop_token token)
                 phase[s] += 110.0 * std::pow (2.0, (double) s * 3.0 / 12.0) / kRate;
                 phase[s] -= std::floor (phase[s]);
                 const double beat = std::fmod (time * (1.0 + 0.25 * (double) s), 1.0);
-                const auto x = (float) (0.45 * std::exp (-4.0 * beat) * std::sin (6.283185307179586 * phase[s]));
+                const auto x = (float) (0.2 * std::exp (-4.0 * beat) * std::sin (6.283185307179586 * phase[s]));
                 in[s * 2][(size_t) i] = in[s * 2 + 1][(size_t) i] = x;
             }
         }

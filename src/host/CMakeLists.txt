@@ -21,6 +21,10 @@ target_compile_definitions(console1202_host PUBLIC
     JUCE_WEB_BROWSER=0
     JUCE_MODAL_LOOPS_PERMITTED=1) # sert uniquement aux tests, pour faire tourner la boucle de messages
 
+if(MSVC)
+    target_compile_options(console1202_host PRIVATE /utf-8) # les avertissements de JUCE ne sont pas les nôtres
+endif()
+
 if(CONSOLE1202_VST2_SDK_DIR)
     if(NOT EXISTS "${CONSOLE1202_VST2_SDK_DIR}/pluginterfaces/vst2.x/aeffect.h")
         message(FATAL_ERROR "CONSOLE1202_VST2_SDK_DIR ne contient pas pluginterfaces/vst2.x/aeffect.h.")
