@@ -202,6 +202,30 @@ TEST_CASE ("plugin absent : la scène garde son état et la console fonctionne")
     CHECK (saved.master.insert.slots[1].pluginState == "state-of-fake");
 }
 
+TEST_CASE ("urgence : tout se coupe d'un geste, puis chacun retrouve son réglage")
+{
+    SimulatedBackend backend;
+    Loader loader;
+    ConsoleController c (backend, loader);
+    c.edit ([] (ConsoleState& s) { s.buses[A3].mute = true; });
+
+    c.setPanic (true);
+    c.setPanic (true);
+    CHECK (c.isPanic());
+    for (const auto& bus : backend.params().buses)
+        CHECK (bus.mute);
+    CHECK_FALSE (c.captureScene().buses[A1].mute); // une sauvegarde pendant l'urgence reste utilisable
+    CHECK (c.captureScene().buses[A3].mute);
+
+    c.loadScene (ConsoleState::makeDefault()); // changer de scène ne relance pas le son
+    CHECK (c.isPanic());
+    CHECK (backend.params().buses[A1].mute);
+    c.edit ([] (ConsoleState& s) { s.buses[B1].mute = true; s.buses[A2].mute = false; });
+    c.setPanic (false);
+    for (const auto& bus : backend.params().buses)
+        CHECK_FALSE (bus.mute);
+}
+
 TEST_CASE ("le sélecteur 1-16 de la console suit l'effet interne")
 {
     SimulatedBackend backend;

@@ -28,10 +28,20 @@ add_library(console1202_core STATIC
     src/core/model/SceneSerializer.cpp
     src/core/dsp/ConsoleEngine.cpp
     src/core/dsp/MultiFx.cpp
+    src/core/dj/DjEngine.cpp
+    src/core/media/AudioAnalysis.cpp
+    src/core/media/DiskRecorder.cpp
+    src/core/media/WavWriter.cpp
     src/core/rack/Rack.cpp
     src/core/rack/RackSlot.cpp
+    src/core/studio/StudioEngine.cpp
+    src/core/studio/StudioExport.cpp
+    src/core/studio/StudioProject.cpp
     src/control/AppSettings.cpp
     src/control/ConsoleController.cpp
+    src/control/DjController.cpp
+    src/control/MediaPool.cpp
+    src/control/StudioController.cpp
     src/routing/BackendFactory.cpp
     src/routing/RouterMixEngine.cpp
     src/routing/SimulatedBackend.cpp

@@ -1,6 +1,7 @@
 #include "ConsoleController.h"
 
 #include <algorithm>
+#include <utility>
 
 namespace c1202
 {
@@ -146,6 +147,9 @@ bool ConsoleController::pump()
 
 void ConsoleController::loadScene (ConsoleState scene, bool isSessionRestore)
 {
+    // Une coupure d'urgence survit au changement de scène : rien ne doit repartir tout seul.
+    const bool panic = isPanic();
+    mutesBefore.reset();
     scene.sanitise();
     current = std::move (scene);
     for (const auto id : allRacks())
@@ -155,6 +159,27 @@ void ConsoleController::loadScene (ConsoleState scene, bool isSessionRestore)
     // automatique de session, elle, laisse les réglages de Voicemeeter tranquilles.
     if (! isSessionRestore && ! lastStatus.isConnected())
         pushOnConnect = true;
+    if (panic)
+        setPanic (true);
+    apply();
+}
+
+void ConsoleController::setPanic (bool on)
+{
+    if (on == isPanic())
+        return;
+    if (on)
+        mutesBefore.emplace();
+    for (size_t b = 0; b < current.buses.size(); ++b)
+    {
+        auto& mute = current.buses[b].mute;
+        if (on)
+            (*mutesBefore)[b] = std::exchange (mute, true);
+        else
+            mute = mute && (*mutesBefore)[b]; // un bus rouvert à la main entre-temps le reste
+    }
+    if (! on)
+        mutesBefore.reset();
     apply();
 }
 
@@ -169,7 +194,11 @@ ConsoleState ConsoleController::captureScene()
             if (slots[i].kind == SlotState::Kind::plugin && instances[i].effect != nullptr)
                 slots[i].pluginState = instances[i].effect->saveState();
     }
-    return current;
+    auto scene = current;
+    if (mutesBefore)
+        for (size_t b = 0; b < scene.buses.size(); ++b)
+            scene.buses[b].mute = scene.buses[b].mute && (*mutesBefore)[b];
+    return scene;
 }
 
 // --- Racks ----------------------------------------------------------------------------------

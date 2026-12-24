@@ -84,8 +84,10 @@ struct EngineHarness
     std::array<std::array<std::vector<float>, 2>, kNumStrips> in;
     std::array<std::array<std::vector<float>, 2>, kNumBuses> out;
 
-    EngineHarness()
+    explicit EngineHarness (IConsoleGuest* guest = nullptr)
     {
+        if (guest != nullptr)
+            engine.addGuest (*guest);
         for (auto& s : strips)
             s.routes[A1] = true;
         clearInputs();

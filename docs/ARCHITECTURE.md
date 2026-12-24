@@ -4,7 +4,7 @@
 
 ```
 ┌──────────────────────────── UI JUCE (src/ui) ────────────────────────────┐
-│ MainView : ChannelStrip ×8 · MasterSection · RackView · DiagnosticPanel  │
+│ MainView : MixerView · ConsoleSurface · StudioView · DjView · SideMixer  │
 └───────────────┬──────────────────────────────────────────┬───────────────┘
                 │ edit() / pump() ~30 Hz                   │ fenêtres natives
 ┌───────────────▼───────────────┐            ┌─────────────▼───────────────┐
@@ -47,6 +47,39 @@ exacte, et un fader au plancher donne du silence sans division par zéro.
 
 Les effets sont calculés dans le bloc en cours : la console n'ajoute **aucun bloc de latence**.
 Seule reste la latence propre aux plugins, compensée (voir plus bas).
+
+## Studio et platines : les invités de la console
+
+`StudioEngine` et `DjEngine` sont des `IConsoleGuest`. À chaque bloc, le moteur les appelle avant ses
+propres calculs et ils ajoutent leur son **à l'entrée des voies**, juste avant le GAIN :
+
+```
+StudioEngine ─┐                       ┌─ voie choisie (GAIN, EQ, VST, fader, sorties)
+              ├─ IConsoleGuest::render ┤
+DjEngine ─────┘                       └─ casque : platines en pré-écoute, dans le bus d'écoute
+```
+
+Tout le reste de la console s'applique donc sans code en plus : VST, départs, fader, mute, COUPER TOUT.
+Par défaut, les platines arrivent dans la voie 9/10 et les pistes du studio dans le retour USB.
+
+| Partie | Rôle | Thread |
+|---|---|---|
+| `StudioProject` | pistes, clips, automation : de simples valeurs. Annuler remet une copie | messages |
+| `StudioController` | édition, annulation, transport, prises, imports, export | messages |
+| `StudioEngine` | lecture des clips, fondus, automation, métronome, capture des prises | audio |
+| `DjController` | platines, tempo, synchro, boucles, repères, bibliothèque | messages |
+| `DjEngine` | lecture à vitesse variable, scratch, égaliseur, filtre, effet, crossfader | audio |
+| `MediaPool` | décodage et analyse (forme d'onde, tempo, niveau), une seule fois par fichier | son propre thread |
+| `DiskRecorder` | écriture des WAV par une file sans verrou | son propre thread |
+
+- **Les fichiers sont lus en entier en mémoire** : l'audio ne touche jamais au disque, et le scratch ou
+  un saut de boucle sont immédiats.
+- **Vitesse variable** : sinus cardinal fenêtré sur 16 points (`SincReader`). À vitesse d'origine et
+  fréquence égale, les échantillons sortent intacts.
+- **Prises** : elles sont recalées de la latence annoncée par le moteur et les effets, et le WAV reste
+  lisible même après un arrêt brutal.
+- **COUPER TOUT** (`ConsoleController::setPanic`) coupe les huit bus et retient leur état. La lecture
+  et l'enregistrement continuent ; un second appui remet chaque sortie comme avant.
 
 ## Threads
 
@@ -145,10 +178,14 @@ l'emporte. L'isoler demanderait un processus par plugin, avec au moins un bloc d
 |---|---|---|
 | scène `*.json` | tous les réglages, racks et états de plugins | oui |
 | `session.json` | dernière scène, enregistrée chaque minute et à la fermeture | oui |
-| `settings.json` | périphériques, dossiers de plugins, disposition | non |
+| `settings.json` | périphériques, dossiers de plugins, vue affichée, projet ouvert | non |
+| projet `*.c1202studio` | pistes, clips, automation. Les sons du même dossier y sont notés en relatif | oui, avec ses sons |
+| `studio.json` | projet en cours, enregistré dans les secondes qui suivent une modification | non |
+| `platines.json` | réglages des platines ; tempo, repères et CUE de chaque morceau connu | non |
 | `plugins.xml` | catalogue et liste noire | non |
 
-Les trois derniers sont dans `%APPDATA%\Console1202` ou `~/.config/Console1202`.
+Sauf les scènes et les projets, tout est dans `%APPDATA%\Console1202` ou `~/.config/Console1202`. Les
+prises et les sets enregistrés vont dans `Musique/Console 1202`.
 
 ### Portabilité des scènes
 
@@ -182,14 +219,17 @@ avec une explication.
 ├── src/
 │   ├── core/
 │   │   ├── model/            ConsoleSpec (console réelle), ConsoleState, SceneSerializer
-│   │   ├── dsp/              ConsoleEngine, MultiFx (16 programmes), filtres
+│   │   ├── dsp/              ConsoleEngine et ses invités, MultiFx (16 programmes), filtres
+│   │   ├── media/            sons en mémoire, analyse du tempo, écriture des WAV
+│   │   ├── studio/           projet, moteur et export du studio
+│   │   ├── dj/               moteur des platines
 │   │   ├── rack/             IRackEffect, RackSlot, Rack
 │   │   └── util/             loi de fader, échanges sans verrou
 │   ├── routing/              IAudioRouterBackend, RouterMixEngine, moteur simulé
 │   │   ├── voicemeeter/      backend Windows
 │   │   └── linux/            backend PipeWire / JACK
-│   ├── control/              ConsoleController, réglages de la machine
-│   ├── host/                 catalogue, analyse et chargement VST, fenêtres
+│   ├── control/              ConsoleController, StudioController, DjController, réglages de la machine
+│   ├── host/                 catalogue, analyse et chargement VST, fenêtres, lecture des fichiers audio
 │   ├── ui/                   composants
 │   └── app/                  point d'entrée
 ├── tests/

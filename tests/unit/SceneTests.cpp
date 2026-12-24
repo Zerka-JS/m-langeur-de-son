@@ -136,12 +136,16 @@ TEST_CASE ("les réglages de la machine sont séparés et tolérants")
     AppSettings a;
     a.devices.inputs[1] = "alsa_input.usb";
     a.pluginFolders = { "/opt/vst3" };
-    a.consoleView = true;
+    a.mode = MainMode::dj;
+    a.studioProject = "/projets/été.c1202studio";
     const auto b = AppSettings::fromJson (a.toJson());
     CHECK (b.devices == a.devices);
     CHECK (b.pluginFolders == a.pluginFolders);
-    CHECK (b.consoleView);
-    CHECK_FALSE (AppSettings::fromJson ("{{{").consoleView);
+    CHECK (b.mode == MainMode::dj);
+    CHECK (b.studioProject == a.studioProject);
+    CHECK (AppSettings::fromJson ("{{{").mode == MainMode::mixer);
+    CHECK (AppSettings::fromJson (R"({"consoleView":true})").mode == MainMode::console); // version précédente
+    CHECK (AppSettings::fromJson (R"({"view":"inconnue"})").mode == MainMode::mixer);
     CHECK (scene::toJson (ConsoleState::makeDefault()).find ("alsa") == std::string::npos);
 }
 

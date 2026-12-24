@@ -8,15 +8,22 @@ target_sources(Console1202 PRIVATE
     ../ui/ChannelStrip.cpp
     ../ui/Controls.cpp
     ../ui/DiagnosticPanel.cpp
+    ../ui/DjView.cpp
     ../ui/EffectList.cpp
     ../ui/EffectPicker.cpp
     ../ui/MainView.cpp
     ../ui/MasterSection.cpp
+    ../ui/MediaUi.cpp
     ../ui/MixerColumn.cpp
     ../ui/MixerView.cpp
     ../ui/RackView.cpp
     ../ui/SettingsPanel.cpp
-    ../ui/Theme.cpp)
+    ../ui/SideMixer.cpp
+    ../ui/StudioTimeline.cpp
+    ../ui/StudioTracks.cpp
+    ../ui/StudioView.cpp
+    ../ui/Theme.cpp
+    ../ui/TrackBrowser.cpp)
 target_link_libraries(Console1202 PRIVATE console1202_host)
 target_compile_definitions(Console1202 PRIVATE CONSOLE1202_VERSION="${PROJECT_VERSION}")
 console1202_enable_warnings(Console1202)

@@ -13,15 +13,19 @@
 Attraper le capuchon d'un fader ne le fait jamais sauter. Une valeur changée ailleurs (Voicemeeter,
 scène) déplace la commande, sauf pendant qu'on la tient.
 
-## Deux vues
+## Quatre vues
 
-| | Mixeur (par défaut) | Console fidèle |
-|---|---|---|
-| Contenu | tout, une colonne par source et par bus | les commandes de la console d'origine |
-| Effets | dans chaque colonne | par INS, RACK FX et INS MASTER |
-| Taille | s'étire avec la fenêtre | 892 × 720, mise à l'échelle sans changer les proportions |
+| | Mixeur (par défaut) | Console fidèle | Studio | Platines DJ |
+|---|---|---|---|---|
+| Contenu | tout, une colonne par source et par bus | les commandes de la console d'origine | pistes, clips, mixage des pistes | deux platines, leur table, la liste des morceaux |
+| Effets | dans chaque colonne | par INS, RACK FX et INS MASTER | ceux de la voie d'arrivée | un par platine, plus ceux de la voie |
+| Mélangeur | c'est lui | c'est elle | **toujours affiché, à droite** | **toujours affiché, à droite** |
+| Taille | s'étire avec la fenêtre | 892 × 720, mise à l'échelle sans changer les proportions | s'étire ; réduite sous 1070 × 560 | s'étire ; réduite sous 1110 × 690 |
 
-« Rack détaillé » ajoute à l'une ou l'autre le panneau `RackView`, ancré à droite (380 px) ou dans
+STUDIO et PLATINES DJ sont deux boutons de la barre d'outils ; un second clic revient au mixeur.
+Changer de vue n'arrête rien : un morceau, une prise ou un set continuent.
+
+« Rack détaillé » ajoute à n'importe quelle vue le panneau `RackView`, ancré à droite (380 px) ou dans
 sa propre fenêtre.
 
 ## Le mixeur
@@ -63,6 +67,57 @@ Les sections sont à la même hauteur dans toutes les colonnes, pour se lire en 
 
 Pastille verte : actif. Noire : contourné. Ligne rouge : plugin absent ou en défaut, la raison est
 dans l'infobulle. Trait bleu sous le nom : dosage dry/wet. Trait bleu à gauche : en parallèle.
+
+## Le mélangeur latéral
+
+Il n'existe pas de commande pour le fermer. Il prend 32 % de la largeur, entre 210 et 512 px ; quand la
+place manque, les voies défilent et L MIX R reste visible.
+
+| Bouton | Effet |
+|---|---|
+| **COUPER TOUT** (F12, dans toutes les vues) | coupe toutes les sorties d'un coup. Un second appui remet chaque sortie comme avant |
+| STOP LECTURE | arrête le studio et les deux platines, sans toucher aux micros |
+| SANS EFFETS | contourne tous les effets et VST, si l'un d'eux siffle ou sature |
+
+Une étiquette en haut d'une voie dit qui y joue : STUDIO, DJ A, DJ B. Dans les vues Mixeur et Console
+fidèle, COUPER TOUT est dans la barre d'outils.
+
+## Le studio
+
+De haut en bas : transport, outils, pistes et ligne de temps, mixage des pistes.
+
+| Geste sur la ligne de temps | Effet |
+|---|---|
+| Déposer des fichiers | une piste par fichier, ou sur la piste visée |
+| Clic dans le vide ou sur la règle | placer la tête de lecture |
+| Glisser dans le vide | sélectionner plusieurs clips ; Ctrl ou Maj pour ajouter |
+| Glisser un clip | déplacer, aussi d'une piste à l'autre ; Alt pour copier ; Ctrl sans magnétisme |
+| Glisser un bord | rogner, sans jamais modifier le fichier |
+| Glisser un carré blanc | régler le fondu |
+| Clic droit | couper, dupliquer, volume, normaliser, rendre muet, fondu croisé |
+| Double-clic sur un clip | la boucle prend ses limites |
+| Bande au-dessus de la règle | glisser pour définir la boucle, cliquer pour l'activer |
+| Molette | défiler ; Maj à l'horizontale ; Ctrl pour zoomer |
+
+- **Tête de piste** : nom, M, S, R (armer), volume, entrée à enregistrer, voie d'arrivée. AUTO montre
+  la courbe de volume : un clic pose un point, un clic droit le retire.
+- **Entrée** : une voie avec ses effets, l'entrée brute, ou un bus de la console.
+- **Fichier** : un projet s'enregistre en `.c1202studio`. L'export donne un WAV 24 bits et prévient
+  s'il sature.
+
+## Les platines
+
+- **Forme d'onde** : rouge pour les graves, vert pour les médiums, bleu pour les aigus, et leurs
+  mélanges : jaune, blanc. Les traits marquent les temps, les plus hauts les mesures. On la glisse pour se placer.
+- **Plateau** : le glisser fait un scratch ; sur le bord, il freine ou pousse légèrement.
+- **CUE** : à l'arrêt, pose le repère ; tenu, il fait écouter. En lecture, il y revient.
+- **SYNC** : suit le tempo de l'autre platine et aligne les temps.
+- **1 à 8** : repères. Un clic pose ou rejoint, un clic droit efface.
+- **BOUCLE** : de 1/8 à 32 temps, avec ÷2 et ×2 ; ou IN et OUT à la main.
+- **BPM** : double, moitié, saisie, frappe en rythme et premier temps, si la détection s'est trompée.
+- **CASQUE** : envoie la platine dans le bus d'écoute, avant son fader.
+- **REC** : enregistre ce qui sort de L MIX R, avant son fader, dans « Sets enregistrés ».
+- Une platine qui joue ne se laisse pas remplacer par erreur : il faut d'abord l'arrêter.
 
 ## Composants
 
@@ -111,7 +166,20 @@ bloc, latence des effets, CPU, décrochages, et mention sur la licence Voicemeet
 ## Raccourcis
 
 Ctrl+N nouvelle scène · Ctrl+O ouvrir · Ctrl+S enregistrer · Ctrl+Maj+S enregistrer sous · Tab passer
-d'une commande à l'autre.
+d'une commande à l'autre · **F12 couper ou remettre le son**, dans toutes les vues.
+
+| Studio | |
+|---|---|
+| Espace · R · Début | lecture ou arrêt · enregistrer · retour au début |
+| S · Suppr · Ctrl+D | couper à la tête de lecture · supprimer · dupliquer |
+| Ctrl+Z · Ctrl+Y | annuler · rétablir |
+| Ctrl+S · Ctrl+O · Ctrl+N | enregistrer, ouvrir, nouveau : dans le studio, ils portent sur le **projet** et non sur la scène |
+| Ctrl+C · Ctrl+V · Ctrl+A · Ctrl+I | copier · coller · tout sélectionner · importer |
+| L · C · M · F | boucle · métronome · mixage des pistes · tout voir |
+
+| Platines | A | B |
+|---|---|---|
+| CUE · PLAY · SYNC | F1 · F2 · F3 | F5 · F6 · F7 |
 
 ## Accessibilité
 

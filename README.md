@@ -12,9 +12,31 @@ xmix 1202 FX USB**, avec un rack d'effets VST2/VST3.
 - **Même console partout** : mêmes voies, mêmes bus A1–A5 et B1–B3, mêmes scènes JSON.
 - **VST dans chaque colonne** : voies, retour USB, quatre bus d'effets et master. Les effets
   s'ajoutent, se glissent d'une colonne à l'autre, en série ou en parallèle, latence compensée.
-- **Deux vues** : le mixeur ci-dessus, ou les seules commandes de la console d'origine.
+- **Studio** : pistes, clips, enregistrement, automation et export, à la manière d'un Cubase simplifié.
+- **Platines DJ** : deux platines avec tempo détecté, synchro, boucles, repères et effets, à la manière
+  de Virtual DJ.
+- **Le mélangeur toujours là** : à côté du studio et des platines, il reste affiché avec son bouton
+  COUPER TOUT. Changer de vue n'arrête rien de ce qui joue.
+
+## Studio
+
+![Studio](docs/images/studio.png)
+
+Déposez des fichiers audio sur la ligne de temps, ou armez une piste (R) et enregistrez une voie de la
+console. Chaque piste arrive dans la voie du mélangeur de votre choix et profite de ses VST.
+
+## Platines DJ
+
+![Platines DJ](docs/images/platines.png)
+
+Choisissez un morceau dans la liste, bouton A ou B, puis PLAY. SYNC cale son tempo et ses temps sur
+l'autre platine.
+
+## Console fidèle
 
 ![Console fidèle](docs/images/console-fidele.png)
+
+Les seules commandes de la console d'origine.
 
 ## Démarrer
 
@@ -38,7 +60,8 @@ l'interface sans moteur audio : `Console1202 --demo`.
 
 ## État
 
-Version 0.1. La logique Voicemeeter est testée contre un simulateur, **pas encore contre un vrai
+Version 0.1. Le studio et les platines sont testés avec le moteur simulé et sous Linux ; ils restent à
+essayer avec de vraies cartes son. La logique Voicemeeter est testée contre un simulateur, **pas encore contre un vrai
 Voicemeeter Potato** ; le VST2 n'a pas été compilé, faute de SDK. Le détail est dans le plan de tests.
 
 ## Licence et marques

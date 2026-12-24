@@ -58,6 +58,12 @@ public:
     void loadScene (ConsoleState scene, bool isSessionRestore = false);
     ConsoleState captureScene(); // état courant, avec celui des plugins
 
+    // --- Urgence ----------------------------------------------------------------------------
+    // Coupe les huit bus d'un geste : plus rien ne sort. Rend ensuite à chacun son réglage d'avant ; une
+    // scène enregistrée entre-temps garde ces réglages-là.
+    void setPanic (bool);
+    bool isPanic() const noexcept { return mutesBefore.has_value(); }
+
     // À appeler environ 30 fois par seconde. Renvoie true si l'état a changé hors de l'UI.
     bool pump();
 
@@ -124,6 +130,7 @@ private:
     IAudioRouterBackend& router;
     IPluginLoader& loader;
     ConsoleState current = ConsoleState::makeDefault();
+    std::optional<std::array<bool, kNumBuses>> mutesBefore; // présents pendant l'urgence seulement
 
     std::array<LiveRack, spec::kNumChannels> preSlots, postSlots;
     std::array<LiveRack, kNumFxBuses> fxSlots;

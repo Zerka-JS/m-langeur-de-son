@@ -14,9 +14,12 @@ chaque envoi.
 | `unit.engine` | gain, PAD, PAN, AUX pré/post, insert post-fader, insert USB, retours FX et leurs sorties, PFL, LINE/USB, changement de fréquence | ✓ | ✓ |
 | `unit.voicemeeter` | connexion, édition, synchronisation, inserts audio, reconnexion — avec un **faux Voicemeeter** | ✓ | ✓ |
 | `unit.controller` | qui fait foi à la connexion, scènes hors ligne, racks, effet déplacé d'une colonne à l'autre, plugins absents | ✓ | ✓ |
-| `integration.PipeWire` | vrai serveur : son joué dans VAIO, capté sur B1 et A1, serveur tué puis relancé, nettoyage | | ✓ |
+| `unit.media` | lecture à vitesse variable, tempo détecté à 0,03 % près, WAV écrits et relus, fichier interrompu | ✓ | ✓ |
+| `unit.dj` | calage de la synchro, boucles, repères, CUE, scratch, égaliseur, crossfader, casque, enregistrement | ✓ | ✓ |
+| `unit.studio` | édition et annulation, fichiers de projet, lecture exacte, fondus, automation, prises recalées, export | ✓ | ✓ |
+| `integration.PipeWire` | vrai serveur : son joué dans VAIO, capté sur B1 et A1, serveur tué puis relancé, nettoyage ; platine et piste du studio captées aux haut-parleurs, prise enregistrée, COUPER TOUT | | ✓ |
 | `integration.JACK` | vrai serveur `jackd`, repli et reconnexion | | ✓ |
-| `integration.PluginHost` | vrai plugin VST3, plugin qui plante, plugin figé, état, latence, fenêtre | ✓ | ✓ |
+| `integration.PluginHost` | vrai plugin VST3, plugin qui plante, plugin figé, état, latence, fenêtre ; fichiers WAV, AIFF, FLAC, OGG, MP3 et fichiers abîmés | ✓ | ✓ |
 
 Les tests PipeWire et JACK lancent leur propre serveur, isolé : votre session audio n'est pas touchée.
 
@@ -75,12 +78,26 @@ cmake --build build-tsan && ctest --test-dir build-tsan --output-on-failure
 | P6 | Tuer l'application pendant l'utilisation, relancer | la session revient sans plugins et propose de les recharger |
 | P7 | Glisser un plugin d'une colonne à l'autre, fenêtre ouverte, pendant la lecture ; puis avec Ctrl | il suit avec ses réglages ; la copie est indépendante ; pas de coupure |
 
-## 5. Fidélité à la console
+## 5. Studio et platines, avec une vraie carte son
+
+| # | Action | Résultat attendu |
+|---|---|---|
+| S1 | Enregistrer sa voix sur une piste pendant que d'autres jouent, puis tout réécouter | la voix tombe en place ; sinon, noter l'écart et le pilote |
+| S2 | Enregistrer 30 minutes sur quatre pistes | aucune coupure ; fichiers complets |
+| S3 | Tuer l'application pendant une prise, relancer | le WAV de la prise est lisible, le projet revient |
+| S4 | Exporter, puis ouvrir le WAV ailleurs | même mixage, sans saturation |
+| D1 | Charger vingt morceaux variés, comparer le tempo à une valeur connue | exact, ou corrigé par ×2 ou ÷2 |
+| D2 | Mixer deux morceaux avec SYNC pendant cinq minutes | les temps restent ensemble |
+| D3 | Écouter la platine B au casque pendant que A joue en salle | B ne sort que dans le casque |
+| D4 | Passer d'une vue à l'autre pendant la lecture | aucune coupure |
+| U1 | COUPER TOUT (F12) dans chaque vue, puis de nouveau | silence immédiat sur toutes les sorties ; tout revient comme avant |
+
+## 6. Fidélité à la console
 
 Avec la console ou son manuel sous les yeux : ordre des 16 effets, valeur du PAD, seuils et nombre
 des LED, teintes des potards, sérigraphie. Corriger `src/core/model/ConsoleSpec.h` et `src/ui/Theme.h`.
 
-## 6. Endurance et performance
+## 7. Endurance et performance
 
 - Huit heures de lecture avec huit plugins : décrochages, mémoire et CPU stables.
 - Bloc de 128 à 48 kHz : CPU de la barre d'état sous 50 %, aucun slot coupé pour surcharge.

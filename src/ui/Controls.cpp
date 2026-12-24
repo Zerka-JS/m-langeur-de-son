@@ -169,7 +169,7 @@ void LabelledKnob::paint (juce::Graphics& g)
 {
     g.setColour (colour::silkscreen.withAlpha (isEnabled() ? 1.0f : 0.4f));
     g.setFont (font (10.5f, true));
-    g.drawText (label, getLocalBounds().removeFromTop (12), juce::Justification::centred);
+    g.drawFittedText (label, getLocalBounds().removeFromTop (12), juce::Justification::centred, 1, 0.75f);
 }
 
 Fader::Fader (const juce::String& name, juce::Colour cap) : ValueControl (name, fader())
@@ -182,6 +182,7 @@ Fader::Fader (const juce::String& name, juce::Colour cap) : ValueControl (name, 
 void Fader::paint (juce::Graphics& g)
 {
     const float top = getPositionOfValue (1.0), bottom = getPositionOfValue (0.0), centre = (float) getWidth() * 0.5f;
+    const bool numbers = centre >= 26.0f; // dans une colonne étroite, seulement les traits
     g.setFont (font (9.0f));
     for (const float db : { 12.0f, 6.0f, 0.0f, -5.0f, -10.0f, -20.0f, -30.0f, -40.0f, -60.0f })
     {
@@ -189,6 +190,8 @@ void Fader::paint (juce::Graphics& g)
         const bool unity = db == 0.0f;
         g.setColour (unity ? colour::silkscreen : colour::dim.withAlpha (0.75f));
         g.fillRect (centre - 11.0f, y - 0.5f, 22.0f, unity ? 1.6f : 1.0f);
+        if (! numbers)
+            continue;
         const auto text = db <= kFaderMinDb ? utf8 ("∞") : juce::String (std::abs ((int) db));
         g.drawText (text, juce::Rectangle<float> (centre - 32.0f, y - 6.0f, 18.0f, 12.0f), juce::Justification::centredRight);
     }

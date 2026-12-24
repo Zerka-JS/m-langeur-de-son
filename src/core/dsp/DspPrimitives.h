@@ -2,6 +2,7 @@
 #pragma once
 
 #include <algorithm>
+#include <array>
 #include <atomic>
 #include <cmath>
 #include <vector>
@@ -85,6 +86,18 @@ public:
         set ((1 + s.cos) / 2, -(1 + s.cos), (1 + s.cos) / 2, 1 + s.alpha, -2 * s.cos, 1 - s.alpha);
     }
 
+    void setLowPass (double sr, float hz) noexcept
+    {
+        const auto s = design (sr, hz, 0.7071f);
+        set ((1 - s.cos) / 2, 1 - s.cos, (1 - s.cos) / 2, 1 + s.alpha, -2 * s.cos, 1 - s.alpha);
+    }
+
+    void setAllPass (double sr, float hz) noexcept
+    {
+        const auto s = design (sr, hz, 0.7071f);
+        set (1 - s.alpha, -2 * s.cos, 1 + s.alpha, 1 + s.alpha, -2 * s.cos, 1 - s.alpha);
+    }
+
     float process (float x) noexcept
     {
         const float y = b0 * x + z1;
@@ -111,6 +124,62 @@ private:
     }
 
     float b0 = 1, b1 = 0, b2 = 0, a1 = 0, a2 = 0, z1 = 0, z2 = 0;
+};
+
+// Isolateur 3 bandes des tables de DJ : chaque bande peut être coupée net. Coupures Linkwitz-Riley
+// 24 dB/octave ; tous les gains à 1, la somme est plate.
+class Isolator
+{
+public:
+    static constexpr float kLowHz = 250.0f, kHighHz = 2500.0f;
+
+    void prepare (double sr) noexcept
+    {
+        for (auto& f : bassPass) f.setLowPass (sr, kLowHz);
+        for (auto& f : bassCut) f.setHighPass (sr, kLowHz);
+        for (auto& f : treblePass) f.setHighPass (sr, kHighHz);
+        for (auto& f : trebleCut) f.setLowPass (sr, kHighHz);
+        align.setAllPass (sr, kHighHz);
+        reset();
+    }
+    void reset() noexcept
+    {
+        for (auto* pair : { &bassPass, &bassCut, &treblePass, &trebleCut })
+            for (auto& f : *pair)
+                f.reset();
+        align.reset();
+    }
+    float process (float x, float lowGain, float midGain, float highGain) noexcept
+    {
+        const float bass = align.process (bassPass[1].process (bassPass[0].process (x)));
+        const float rest = bassCut[1].process (bassCut[0].process (x));
+        return bass * lowGain + trebleCut[1].process (trebleCut[0].process (rest)) * midGain + treblePass[1].process (treblePass[0].process (rest)) * highGain;
+    }
+
+private:
+    std::array<Biquad, 2> bassPass, bassCut, treblePass, trebleCut;
+    Biquad align;
+};
+
+// Filtre à variable d'état (forme TPT) : sa fréquence peut bouger à chaque échantillon sans claquer.
+class SweepFilter
+{
+public:
+    void reset() noexcept { s1 = s2 = 0.0f; }
+    static float coefficient (double sr, float hz) noexcept { return std::tan (kPi * std::min (hz, (float) sr * 0.45f) / (float) sr); }
+
+    float process (float x, float g, bool highPass) noexcept
+    {
+        constexpr float k = 1.1f; // légère résonance, pour que le balayage s'entende
+        const float a = 1.0f / (1.0f + g * (g + k));
+        const float band = a * (s1 + g * (x - s2)), low = s2 + g * band;
+        s1 = 2.0f * band - s1;
+        s2 = 2.0f * low - s2;
+        return highPass ? x - k * band - low : low;
+    }
+
+private:
+    float s1 = 0.0f, s2 = 0.0f;
 };
 
 // Retard entier, taille fixée dans prepare(). Sert à la compensation de latence (PDC).
