@@ -24,10 +24,11 @@ public:
         const double whole = std::floor (position);
         const auto index   = (std::int64_t) whole;
         const auto length  = audio.length();
-        const auto fraction = (float) (position - whole);
+        // En double : arrondie en float, une fraction tout près de 1 vaudrait 1 et sortirait de la table.
+        const double fraction = position - whole;
         const float* l = audio.side (0);
         const float* r = audio.side (1);
-        if (fraction == 0.0f)
+        if (fraction == 0.0)
         {
             const bool inside = index >= 0 && index < length;
             left  = inside ? l[index] : 0.0f;
@@ -35,9 +36,9 @@ public:
             return;
         }
 
-        const float phase = fraction * (float) kPhases;
-        const auto row    = (std::size_t) phase;
-        const float blend = phase - (float) row;
+        const double phase = fraction * kPhases;
+        const auto row     = (std::size_t) phase;
+        const auto blend   = (float) (phase - (double) row);
         const auto& a = table[row];
         const auto& b = table[row + 1];
         const auto first = index - kTaps / 2 + 1;

@@ -132,6 +132,13 @@ struct FakeFiles
 struct TemporaryFolder
 {
     std::filesystem::path path = std::filesystem::temp_directory_path() / ("console1202-" + std::to_string (std::chrono::steady_clock::now().time_since_epoch().count()));
+    // Où aucun système ne laisse écrire : un dossier à l'intérieur d'un fichier.
+    std::string impossible() const
+    {
+        std::filesystem::create_directories (path);
+        std::ofstream (path / "fichier") << "x";
+        return fromPath (path / "fichier" / "x.wav");
+    }
     ~TemporaryFolder()
     {
         std::error_code ignored;

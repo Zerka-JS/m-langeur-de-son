@@ -36,6 +36,7 @@ public:
     void refresh();
     void zoomAround (float x, double factor);
     void showAll();
+    bool isDragging() const { return held.grip != Grip::none; }
     std::function<void()> onImport;
 
     // --- Commandes d'édition, sur la sélection ---

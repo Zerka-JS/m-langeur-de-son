@@ -24,6 +24,12 @@ TEST_CASE ("lecture à vitesse variable : exacte sur un échantillon, fidèle en
     CHECK (worst < 0.004f);
     for (const double outside : { -5.0, -0.5, 4799.5, 4800.0, 1.0e7 }) // hors du fichier : jamais de lecture au-delà
         reader.read (*sine, outside, l, r);
+    // Un cheveu avant un échantillon entier : la fraction arrondie en float vaudrait 1, hors de la table.
+    for (const int i : { 50, 100, 3000 }) // loin des bords, où le filtre a tous ses voisins
+    {
+        reader.read (*sine, std::nextafter ((double) i, 0.0), l, r);
+        CHECK (l == doctest::Approx (sine->channels[0][(size_t) i]).epsilon (0.001).scale (1.0));
+    }
 }
 
 TEST_CASE ("tempo et position des temps")
@@ -88,7 +94,7 @@ TEST_CASE ("enregistrement sur disque, relu à l'identique")
     CHECK (back.channels[0][31234] == doctest::Approx (31234.0f / 48000.0f));
     CHECK (back.channels[1][31234] == doctest::Approx (-31234.0f / 48000.0f));
 
-    CHECK (DiskRecorder ("/proc/interdit/x.wav", kRate, 1).hasFailed());
+    CHECK (DiskRecorder (folder.impossible(), kRate, 1).hasFailed());
 }
 
 TEST_CASE ("les fichiers se chargent une fois, et un échec n'est pas définitif")

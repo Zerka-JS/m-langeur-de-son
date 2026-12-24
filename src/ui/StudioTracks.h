@@ -8,14 +8,28 @@ namespace c1202::ui
 juce::String recordSourceName (const ConsoleController&, RecordSource);
 juce::PopupMenu recordSourceMenu (const ConsoleController&, RecordSource current, std::function<void (RecordSource)> choose);
 
-// Base des deux panneaux : une commande par piste, reconstruite quand la liste des pistes change.
+// Base des deux panneaux : une commande par piste, gardée tant que sa piste existe.
 class TrackList : public juce::Component
 {
 protected:
     TrackList (ConsoleController& c, StudioController& s, StudioLayout& l) : console (c), studio (s), layout (l) {}
 
-    // Renvoie true si les pistes ont changé depuis le dernier appel.
-    bool tracksChanged();
+    // Suit la liste des pistes. Renvoie true si elle a changé depuis le dernier appel. Les commandes des
+    // pistes qui restent ne sont pas recréées : un menu ou une saisie en cours survit à la fin d'un import.
+    template <typename Item, typename Make> bool follow (std::vector<std::unique_ptr<Item>>& items, Make&& make)
+    {
+        const auto& tracks = studio.project().tracks;
+        if (std::equal (tracks.begin(), tracks.end(), items.begin(), items.end(), [] (const auto& t, const auto& i) { return t.id == i->id; }))
+            return false;
+        std::vector<std::unique_ptr<Item>> next;
+        for (const auto& t : tracks)
+        {
+            const auto old = std::find_if (items.begin(), items.end(), [&t] (const auto& i) { return i != nullptr && i->id == t.id; });
+            next.push_back (old != items.end() ? std::move (*old) : make (t.id));
+        }
+        items = std::move (next);
+        return true;
+    }
     void showTrackMenu (std::uint64_t track, juce::Component& from);
     void rename (std::uint64_t track, const juce::String&);
     template <typename Change> void edit (std::uint64_t track, const char* what, Change&& change, bool continuous = false)
@@ -26,7 +40,6 @@ protected:
     ConsoleController& console;
     StudioController& studio;
     StudioLayout& layout;
-    std::vector<std::uint64_t> ids;
 };
 
 class TrackHeaders final : public TrackList

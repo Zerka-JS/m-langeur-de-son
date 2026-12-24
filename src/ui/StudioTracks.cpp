@@ -55,17 +55,6 @@ juce::PopupMenu recordSourceMenu (const ConsoleController& console, RecordSource
 }
 
 // --- Base -----------------------------------------------------------------------------------
-bool TrackList::tracksChanged()
-{
-    const auto& tracks = studio.project().tracks;
-    if (std::equal (tracks.begin(), tracks.end(), ids.begin(), ids.end(), [] (const auto& t, auto id) { return t.id == id; }))
-        return false;
-    ids.clear();
-    for (const auto& t : tracks)
-        ids.push_back (t.id);
-    return true;
-}
-
 void TrackList::rename (std::uint64_t track, const juce::String& name)
 {
     if (const auto text = name.trim().toStdString(); ! text.empty())
@@ -121,8 +110,10 @@ void TrackList::showTrackMenu (std::uint64_t id, juce::Component& from)
 class TrackHeaders::Header final : public juce::Component
 {
 public:
+    const std::uint64_t id;
+
     Header (TrackHeaders& o, std::uint64_t track)
-        : owner (o), id (track),
+        : id (track), owner (o),
           mute ("M", "Couper la piste", colour::ledRed), solo ("S", "Solo : seules les pistes en solo s'entendent", colour::ledYellow),
           arm ("R", utf8 ("Armer : la piste enregistrera son entrée"), colour::ledRed), curve ("AUTO", "Montrer la courbe de volume", colour::accent),
           volume ("VOL", "Volume de la piste", ValueControl::fader(), colour::accent)
@@ -148,7 +139,7 @@ public:
         {
             if (const auto* t = owner.studio.project().track (id))
                 destinationMenu (owner.console, t->output, [this] (int to) { owner.edit (id, "Sortie de la piste", [to] (StudioTrack& k) { k.output = to; }); })
-                    .showMenuAsync (juce::PopupMenu::Options().withTargetComponent (output));
+                    .showMenuAsync (juce::PopupMenu::Options().withTargetComponent (output).withDeletionCheck (*this));
         };
         for (auto* child : std::initializer_list<juce::Component*> { &name, &mute, &solo, &arm, &curve, &volume, &input, &output, &meter })
             addAndMakeVisible (child);
@@ -233,18 +224,16 @@ private:
                     k.input = s;
                     k.armed = s.kind != RecordSource::Kind::none && (k.armed || thenArm);
                 });
-            }).showMenuAsync (juce::PopupMenu::Options().withTargetComponent (input));
+            }).showMenuAsync (juce::PopupMenu::Options().withTargetComponent (input).withDeletionCheck (*this));
     }
 
     TrackHeaders& owner;
-    const std::uint64_t id;
     juce::Label name;
     LedButton mute, solo, arm, curve;
     SendBar volume;
     juce::TextButton input, output;
     LedMeter meter { 2 };
     std::pair<juce::Colour, bool> look;
-    friend class TrackHeaders;
 };
 
 TrackHeaders::TrackHeaders (ConsoleController& c, StudioController& s, StudioLayout& l) : TrackList (c, s, l) {}
@@ -252,16 +241,8 @@ TrackHeaders::~TrackHeaders() = default;
 
 void TrackHeaders::refresh()
 {
-    if (tracksChanged())
-    {
-        headers.clear();
-        for (const auto id : ids)
-        {
-            headers.push_back (std::make_unique<Header> (*this, id));
-            addAndMakeVisible (*headers.back());
-        }
+    if (follow (headers, [this] (std::uint64_t id) { auto h = std::make_unique<Header> (*this, id); addAndMakeVisible (*h); return h; }))
         shownTop = -1;
-    }
     if (const int height = StudioLayout::totalHeight (studio.project()); shownTop != layout.top || shownHeight != height)
     {
         shownTop    = layout.top;
@@ -295,8 +276,10 @@ void TrackHeaders::mouseWheelMove (const juce::MouseEvent&, const juce::MouseWhe
 class TrackMixer::Strip final : public juce::Component
 {
 public:
+    const std::uint64_t id;
+
     Strip (TrackMixer& o, std::uint64_t track)
-        : owner (o), id (track),
+        : id (track), owner (o),
           high ("AIGU", "Aigu 12 kHz", eqRange(), colour::knobEq), mid (utf8 ("MÉD"), utf8 ("Médium 1 kHz"), eqRange(), colour::knobEq), low ("GRAVE", "Grave 80 Hz", eqRange(), colour::knobEq),
           pan ("PAN", "Panoramique", ValueControl::pan(), colour::knobPan),
           mute ("M", "Couper la piste", colour::ledRed), solo ("S", "Solo", colour::ledYellow), fader ("Volume de la piste")
@@ -390,7 +373,6 @@ public:
 
 private:
     TrackMixer& owner;
-    const std::uint64_t id;
     LabelledKnob high, mid, low, pan;
     LedButton mute, solo;
     Fader fader;
@@ -417,14 +399,8 @@ void TrackMixer::readMeters()
 
 void TrackMixer::refresh()
 {
-    if (tracksChanged())
+    if (follow (strips, [this] (std::uint64_t id) { auto s = std::make_unique<Strip> (*this, id); row.addAndMakeVisible (*s); return s; }))
     {
-        strips.clear();
-        for (const auto id : ids)
-        {
-            strips.push_back (std::make_unique<Strip> (*this, id));
-            row.addAndMakeVisible (*strips.back());
-        }
         resized();
         repaint();
     }

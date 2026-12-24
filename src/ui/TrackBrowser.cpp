@@ -49,7 +49,12 @@ void TrackBrowser::openFolder (const juce::File& f)
         return;
     folder    = f;
     dj.folder = f.getFullPathName().toStdString();
-    path.setText (f.getFullPathName(), juce::dontSendNotification);
+    auto shown = f.getFullPathName();
+   #if JUCE_LINUX
+    if (const auto root = juce::File::getSpecialLocation (juce::File::userHomeDirectory); f.isAChildOf (root))
+        shown = "~/" + f.getRelativePathFrom (root);
+   #endif
+    path.setText (shown, juce::dontSendNotification);
     path.setTooltip (f.getFullPathName());
     search.setText ({}, juce::dontSendNotification);
     startScan();

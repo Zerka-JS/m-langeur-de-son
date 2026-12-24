@@ -325,7 +325,7 @@ TEST_CASE_FIXTURE (ControllerFixture, "les morceaux gardent leurs repères d'une
 TEST_CASE_FIXTURE (ControllerFixture, "enregistrement du set : la sortie principale de la console")
 {
     TemporaryFolder folder;
-    CHECK_FALSE (dj.startRecording ("/proc/interdit/x.wav", kRate));
+    CHECK_FALSE (dj.startRecording (folder.impossible(), kRate));
     REQUIRE (dj.startRecording (fromPath (folder.path / "set.wav"), kRate));
     std::vector<float> l (480, 0.25f), r (480, -0.25f), silence (480, 0.0f);
     BusBlock block;

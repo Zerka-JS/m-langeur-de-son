@@ -777,9 +777,9 @@ void StudioTimeline::showClipMenu (std::uint64_t id)
     menu.addSeparator();
     menu.addSubMenu ("Volume du clip", gain);
     menu.addItem (clip->mute ? utf8 ("Rétablir le son") : utf8 ("Rendre muet"), each ("Muet", [mute = ! clip->mute] (StudioClip& c) { c.mute = mute; }));
-    menu.addItem (utf8 ("Fondu croisé"), layout.clips.size() == 2, false, [this]
+    menu.addItem (utf8 ("Fondu croisé"), layout.clips.size() == 2, false, [this, a = *layout.clips.begin(), b = *layout.clips.rbegin()]
     {
-        studio.edit ("Fondu croisé", [this] (StudioProject& p) { p.crossfade (*layout.clips.begin(), *layout.clips.rbegin()); });
+        studio.edit ("Fondu croisé", [a, b] (StudioProject& p) { p.crossfade (a, b); });
     });
     menu.addItem ("Retirer les fondus", each ("Fondu", [] (StudioClip& c) { c.fadeIn = c.fadeOut = 0.0; }));
     menu.addSeparator();

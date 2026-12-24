@@ -65,8 +65,9 @@ if(CONSOLE1202_BUILD_APP)
             LIBRARY_OUTPUT_DIRECTORY "$<1:${CMAKE_CURRENT_BINARY_DIR}/broken/${kind}.vst3/Contents/${vst3_arch}>")
     endforeach()
 
-    add_executable(console1202_host_tests integration/PluginHostTests.cpp)
+    add_executable(console1202_host_tests integration/PluginHostTests.cpp integration/AudioFileTests.cpp)
     target_link_libraries(console1202_host_tests PRIVATE console1202_host doctest::doctest)
+    target_compile_definitions(console1202_host_tests PRIVATE "C1202_TEST_DATA=\"${CMAKE_CURRENT_SOURCE_DIR}/data\"")
     console1202_enable_warnings(console1202_host_tests)
     add_dependencies(console1202_host_tests Console1202TestPlugin_VST3 Console1202CrashingPlugin Console1202HangingPlugin)
     target_compile_definitions(console1202_host_tests PRIVATE

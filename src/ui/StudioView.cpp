@@ -215,6 +215,8 @@ void StudioView::scrollBarMoved (juce::ScrollBar* bar, double start)
 bool StudioView::handleKey (const juce::KeyPress& key)
 {
     using juce::KeyPress;
+    if (timeline.isDragging() && key != KeyPress (KeyPress::spaceKey))
+        return true; // annuler ou supprimer ce que la souris tient n'aurait pas de sens
     const auto ctrl = [&key] (int code) { return key == KeyPress (code, juce::ModifierKeys::commandModifier, 0); };
     const auto plain = [&key] (int code) { return key == KeyPress (code); };
     if (plain (KeyPress::spaceKey))        studio.togglePlay();
@@ -243,7 +245,19 @@ void StudioView::toggleRecording()
         return studio.stop();
     std::string error;
     if (! studio.startRecording (error))
-        say (utf8 (error), true);
+        return say (utf8 (error), true);
+    int y = 0; // la première piste armée se montre
+    for (const auto& t : studio.project().tracks)
+    {
+        const int bottom = y + StudioLayout::heightOf (t);
+        if (t.armed)
+        {
+            layout.top = juce::jlimit (std::max (0, bottom - (timeline.getHeight() - StudioLayout::kRulerHeight)), std::max (0, y), layout.top);
+            ++layout.version;
+            break;
+        }
+        y = bottom;
+    }
 }
 
 // --- Menus ----------------------------------------------------------------------------------

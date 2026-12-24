@@ -45,6 +45,32 @@ Au-delà de 16 384 échantillons de latence pour un slot, la compensation s'arr�
   placée en insert, mais pas celle des bus FX.
 - L'état de la licence n'est pas exposé (voir ARCHITECTURE.md).
 
+## Studio : ce qu'il ne fait pas
+
+- **Ni MIDI, ni instruments virtuels, ni partition** : c'est un studio audio, pas un Cubase complet.
+- **Changer le tempo du projet ne change pas la vitesse des clips** : seule la grille bouge.
+- **Les VST sont ceux des voies de la console**, pas des pistes. L'export mélange les pistes avec leur
+  volume, panoramique, égaliseur et automation, **sans** les effets de la console. Pour les garder,
+  enregistrez L MIX R sur une piste.
+- **Deux clips qui se chevauchent s'additionnent** ; « Fondu croisé » les raccorde.
+- **Prises** : le recalage suit la latence annoncée par le système. Un pilote qui l'annonce mal laisse
+  un décalage de quelques millisecondes, à corriger en glissant le clip sans magnétisme (Ctrl).
+- **Métronome** : il passe par le retour USB, donc aussi dans les sorties cochées sur cette voie.
+
+## Platines : ce qu'elles ne font pas
+
+- **Le tempo change aussi la hauteur du son**, comme sur un vinyle : pas de « key lock ».
+- **Tempo détecté** : fiable sur une musique à rythme régulier. Sinon, le menu BPM le corrige, et la
+  correction est retenue. Un morceau dont le tempo varie ne peut pas rester calé.
+- **Deux platines**, sans échantillonneur, vidéo, contrôleur MIDI ni service de streaming.
+- **Pré-écoute** : il faut une sortie casque distincte, réglée comme bus d'écoute.
+
+## Fichiers audio
+
+- Lus partout : WAV, AIFF, FLAC, Ogg Vorbis et MP3. L'AAC (`.m4a`) et le WMA ne le sont que sous
+  Windows, par ses propres décodeurs.
+- Chargés entiers en mémoire : environ 23 Mo par minute de stéréo à 48 kHz, 3 Go au plus par fichier.
+
 ## Écarts avec la console d'origine
 
 - **Ajouts** : le mixeur en colonnes, MUTE et SOLO par voie, FX 2 à 4, inserts, matrice A1–B3. Seuls
