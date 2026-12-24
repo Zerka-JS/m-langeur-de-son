@@ -229,15 +229,25 @@ void MainView::resized()
 
     // La console garde ses proportions ; le rack ancré prend ce qui reste.
     const bool docked = settings.extendedView && rackWindow == nullptr;
-    const int available = area.getWidth() - (docked ? kRackMinWidth : 0);
-    const float scale = std::min ((float) area.getHeight() / (float) surface.getHeight(), (float) available / (float) surface.getWidth());
+    const auto fit = [&] (int rackWidth, int width) { return std::min ((float) area.getHeight() / (float) surface.getHeight(), (float) (area.getWidth() - rackWidth) / (float) width); };
+    float scale = docked ? fit (0, surface.getWidth() + kRackMinWidth) : fit (0, surface.getWidth());
+    if (docked && scale < 1.0f) // petit écran : le rack reste lisible, seule la console rétrécit
+        scale = fit (kRackMinWidth, surface.getWidth());
     if (scale <= 0.0f)
         return;
     const float width = (float) surface.getWidth() * scale, height = (float) surface.getHeight() * scale;
     const float x = docked ? 0.0f : ((float) area.getWidth() - width) * 0.5f;
     surface.setTransform (juce::AffineTransform::scale (scale).translated ((float) area.getX() + x, (float) area.getY() + ((float) area.getHeight() - height) * 0.5f));
     if (docked)
-        rack.setBounds (area.withTrimmedLeft (juce::roundToInt (width)));
+    {
+        // Grand écran : le rack grandit avec la console.
+        const float rackScale = std::max (1.0f, scale);
+        const auto space = area.withTrimmedLeft (juce::roundToInt (width));
+        rack.setTransform (juce::AffineTransform::scale (rackScale).translated (space.getPosition()));
+        rack.setBounds (0, 0, juce::roundToInt ((float) space.getWidth() / rackScale), juce::roundToInt ((float) space.getHeight() / rackScale));
+    }
+    else
+        rack.setTransform ({});
 }
 
 void MainView::paint (juce::Graphics& g) { g.fillAll (colour::chassis.darker (0.25f)); }
@@ -300,8 +310,10 @@ void MainView::saveScene (bool chooseFile)
 {
     if (! chooseFile && sceneFile != juce::File())
         return writeSceneTo (sceneFile);
-    chooser = std::make_unique<juce::FileChooser> (utf8 ("Enregistrer la scène"),
-        sceneFile != juce::File() ? sceneFile : juce::File::getSpecialLocation (juce::File::userDocumentsDirectory).getChildFile (utf8 ("Scène.json")), "*.json");
+    auto folder = juce::File::getSpecialLocation (juce::File::userDocumentsDirectory);
+    if (! folder.isDirectory())
+        folder = juce::File::getSpecialLocation (juce::File::userHomeDirectory);
+    chooser = std::make_unique<juce::FileChooser> (utf8 ("Enregistrer la scène"), sceneFile != juce::File() ? sceneFile : folder.getChildFile (utf8 ("Scène.json")), "*.json");
     chooser->launchAsync (juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::canSelectFiles | juce::FileBrowserComponent::warnAboutOverwriting,
                           [this] (const juce::FileChooser& c)
                           {
@@ -312,9 +324,11 @@ void MainView::saveScene (bool chooseFile)
 
 void MainView::writeSceneTo (const juce::File& file)
 {
-    console.edit ([&] (ConsoleState& s) { s.sceneName = file.getFileNameWithoutExtension().toStdString(); });
-    if (! file.replaceWithText (utf8 (scene::toJson (console.captureScene())), false, false, "\n"))
+    auto scene = console.captureScene();
+    scene.sceneName = file.getFileNameWithoutExtension().toStdString();
+    if (! file.replaceWithText (utf8 (scene::toJson (scene)), false, false, "\n"))
         return showMessage ("Enregistrement impossible", file.getFullPathName());
+    console.edit ([&] (ConsoleState& s) { s.sceneName = scene.sceneName; });
     sceneFile = file;
 }
 

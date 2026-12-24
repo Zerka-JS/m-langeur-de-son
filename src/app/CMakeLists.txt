@@ -18,5 +18,5 @@ target_compile_definitions(Console1202 PRIVATE CONSOLE1202_VERSION="${PROJECT_VE
 console1202_enable_warnings(Console1202)
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     include(GNUInstallDirs)
-    install(TARGETS Console1202 RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
+    install(TARGETS Console1202 RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR} COMPONENT console1202)
 endif()

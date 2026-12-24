@@ -16,6 +16,30 @@ juce::File dataFolder (bool demo)
     return juce::File::getSpecialLocation (juce::File::userApplicationDataDirectory).getChildFile (demo ? "Console1202-demo" : "Console1202");
 }
 
+// Textes du sélecteur de fichiers de JUCE, utilisé sous Linux quand ni zenity ni kdialog n'est installé.
+constexpr const char* kFrench = R"(language: French
+countries: fr be ch ca lu
+
+"Open" = "Ouvrir"
+"Save" = "Enregistrer"
+"Cancel" = "Annuler"
+"Choose" = "Choisir"
+"file:" = "nom :"
+"New Folder" = "Nouveau dossier"
+"Create Folder" = "Créer"
+"Please enter the name for the folder" = "Nom du dossier"
+"Couldn't create the folder!" = "Impossible de créer le dossier."
+"Go up to parent directory" = "Dossier parent"
+"Home folder" = "Dossier personnel"
+"Desktop" = "Bureau"
+"Music" = "Musique"
+"Pictures" = "Images"
+"File already exists" = "Ce fichier existe déjà"
+"There's already a file called: FLNM" = "Il y a déjà un fichier nommé : FLNM"
+"Are you sure you want to overwrite it?" = "Voulez-vous le remplacer ?"
+"Overwrite" = "Remplacer"
+)";
+
 // Fermeture de session Linux ou Ctrl+C : on quitte proprement, en enregistrant.
 volatile std::sig_atomic_t stopRequested = 0;
 } // namespace
@@ -44,6 +68,7 @@ public:
             return quit();
         }
 
+        juce::LocalisedStrings::setCurrentMappings (new juce::LocalisedStrings (ui::utf8 (kFrench), false));
         const bool demo = arguments.contains ("--demo");
         folder = dataFolder (demo);
         folder.createDirectory();

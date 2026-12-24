@@ -1,0 +1,195 @@
+# Architecture
+
+## Vue d'ensemble
+
+```
+┌──────────────────────────── UI JUCE (src/ui) ────────────────────────────┐
+│ MainView : ChannelStrip ×8 · MasterSection · RackView · DiagnosticPanel  │
+└───────────────┬──────────────────────────────────────────┬───────────────┘
+                │ edit() / pump() ~30 Hz                   │ fenêtres natives
+┌───────────────▼───────────────┐            ┌─────────────▼───────────────┐
+│ ConsoleController (src/control)│◄──────────►│ PluginHost (src/host)       │
+│ état, scènes, synchronisation  │ IPluginLoader │ catalogue, analyse isolée │
+└───────┬───────────────┬────────┘            └─────────────────────────────┘
+        │ réglages      │ réglages, niveaux
+┌───────▼────────┐  ┌───▼──────────────────── IAudioRouterBackend ─────────┐
+│ ConsoleEngine  │◄─┤ VoicemeeterBackend │ PipeWireJackBackend │ Simulated  │
+│ DSP + racks    │  │ (Windows)          │ (Linux)             │ (tests)    │
+└────────────────┘  └──────────────────────────────────────────────────────┘
+      ▲  processStrips() / processBuses(), thread audio du moteur
+```
+
+Une seule règle de dépendance : `src/core`, `src/routing` et `src/control` ignorent JUCE. Ils se
+compilent et se testent seuls, et l'UI ne connaît ni Voicemeeter ni PipeWire.
+
+## Trajet du signal
+
+Voicemeeter impose l'endroit où une application peut intervenir : avant chaque strip, puis avant
+chaque bus. Le moteur Linux reprend exactement les deux mêmes points. Tout le reste du code est donc
+identique sur les deux systèmes.
+
+```
+entrée du strip
+  │  processStrips()
+  ├─ GAIN, PAD, coupe-bas, égaliseur ─ insert PRÉ ─ PAN ─ insert POST* ─┐
+  │                      └─ départs AUX, FX 1-4, PFL                    │
+  ▼                                                                     ▼
+fader, mute, solo, matrice A1..B3   ← Voicemeeter, ou RouterMixEngine sous Linux
+  │  processBuses()
+  ├─ + retours FX, + AUX, PFL à la place de l'écoute, insert MASTER
+  ▼
+gain et mute du bus → carte son (A1..A5) ou micro virtuel (B1..B3)
+```
+
+\* Le fader est appliqué par le moteur, après nous. Pour l'insert post-fader, on multiplie par le
+gain du fader avant le plugin et on divise après : le plugin voit le bon niveau, la sortie est
+exacte, et un fader au plancher donne du silence sans division par zéro.
+
+Les effets sont calculés dans le bloc en cours : la console n'ajoute **aucun bloc de latence**.
+Seule reste la latence propre aux plugins, compensée (voir plus bas).
+
+## Threads
+
+| Thread | Rôle | Interdits |
+|---|---|---|
+| Messages (UI) | état, plugins, `pump()` | attendre l'audio |
+| Audio (Voicemeeter, PipeWire ou JACK) | `ConsoleEngine`, `RouterMixEngine` | verrou, allocation, appel système |
+| Moteur de routage | connexion, reconnexion, `IsParametersDirty` | toucher à l'UI |
+| Analyse des plugins | lance un processus par fichier | charger un plugin lui-même |
+
+Entre UI et audio, deux mécanismes sans verrou :
+
+- `TripleBuffer<T>` pour les réglages : l'audio lit toujours la version la plus récente ;
+- `RealtimeSwap<T>` pour la structure des racks : la nouvelle chaîne est construite et préparée à
+  part, puis échangée. L'ancienne est détruite sur le thread de messages.
+
+Quand la fréquence ou la taille de bloc change, l'audio passe sans effet jusqu'à ce que
+`ConsoleEngine::service()` ait tout préparé sur le thread de messages.
+
+## `IAudioRouterBackend`
+
+| | `VoicemeeterBackend` | `PipeWireJackBackend` |
+|---|---|---|
+| Qui mixe | Voicemeeter Potato | `RouterMixEngine`, dans notre nœud |
+| Interface | API Remote officielle (`VoicemeeterRemote64.dll`) | libpipewire, sinon libjack |
+| Périphériques virtuels | ceux de Voicemeeter | 3 sorties et 3 micros créés à la volée |
+| Fait foi à la connexion | Voicemeeter (la console s'aligne) | la console |
+| Reconnexion | automatique, `Login` unique par processus | automatique, graphe entièrement recréé |
+
+La correspondance est la même partout :
+
+| Console | Strip | Sous Voicemeeter | Sous PipeWire |
+|---|---|---|---|
+| Voies 1 à 5 | 1 à 5 | Hardware Input 1-5 | entrées choisies dans Réglages |
+| Voie 6 | aucun | à affecter (clic sur le nom de la voie) | idem |
+| Voie 7/8 | 6 | Voicemeeter Input (VAIO) | « Console 1202 – VAIO » |
+| Voie 9/10 | 7 | Voicemeeter AUX Input | « Console 1202 – AUX » |
+| Retour USB / 2-TRACK | 8 | VAIO3 | « Console 1202 – VAIO 3 » |
+
+L MIX R = A1, PHONES/CTRL ROOM = A2, AUX SEND = A3, USB OUT = B1. Ces rôles se changent en vue
+étendue, en cliquant sur le nom d'un bus.
+
+### Voicemeeter Potato
+
+- `Login` au démarrage, `Logout` à la fermeture, une fois chacun.
+- `VBVMR_GetVoicemeeterType` doit renvoyer 3 (Potato) ; sinon l'assistant l'explique.
+- Les réglages sont lus et écrits par l'API. Une valeur que l'utilisateur vient de changer n'est pas
+  écrasée par une lecture en retard : le fader ne « rebondit » pas.
+- L'audio passe par les inserts officiels (`VBVMR_AudioCallbackRegister`, entrées et sorties). Une
+  seule application peut les tenir : si elle est déjà là, l'assistant la nomme.
+- L'API ne dit pas si Voicemeeter est enregistré. L'application l'indique et ne cherche pas à le
+  deviner. **Aucun code ne touche à la licence, au délai d'activation ou au donationware.**
+
+### PipeWire et JACK
+
+- Un seul nœud (`pw_filter`) porte les 16 entrées et 16 sorties : un seul cycle de traitement.
+- Les entrées et micros virtuels n'existent que pendant l'exécution : rien n'est écrit dans la
+  configuration du système.
+- Les liaisons sont recréées quand un périphérique apparaît ou disparaît. Un appareil choisi puis
+  débranché est repris à son retour.
+- Au démarrage sans serveur, l'application demande à systemd de lancer `pipewire`, `pipewire-pulse`
+  et `wireplumber`.
+- JACK seul fonctionne, mais sans entrées virtuelles visibles par les applications de bureau.
+
+## Racks et latence
+
+Un rack est une suite d'étages en série. Un étage peut contenir plusieurs slots en parallèle, dont
+la moyenne est prise. Chaque slot a son bypass, son dry/wet, sa mesure de CPU et sa protection :
+
+- sortie non finie (NaN, infini) → slot isolé, signal d'origine conservé ;
+- dépassement de CPU pendant une seconde → slot coupé.
+
+La compensation de latence (PDC) aligne, dans cet ordre : dry et wet d'un slot, branches parallèles
+d'un étage, voies entre elles, puis signal direct et retours d'effets. Elle se désactive dans Réglages.
+
+## Hébergement VST
+
+1. **Analyse** : l'application se relance avec `--scan-plugin` pour chaque fichier nouveau ou modifié.
+   Un plugin qui plante ou ne répond pas en 30 s est mis en liste noire, avec sa raison.
+2. **Cache** : `plugins.xml` garde les métadonnées ; un fichier inchangé n'est jamais rouvert.
+3. **Chargement** : un témoin est écrit sur disque avant, effacé après. S'il est encore là au
+   démarrage suivant, le plugin est bloqué.
+4. **Reprise** : après un arrêt brutal, la session revient sans ses plugins et propose de les recharger.
+
+Un plugin chargé partage la mémoire de l'application : s'il plante en cours de traitement, il
+l'emporte. L'isoler demanderait un processus par plugin, avec au moins un bloc de latence en plus.
+
+## Fichiers
+
+| Fichier | Contenu | Portable |
+|---|---|---|
+| scène `*.json` | tous les réglages, racks et états de plugins | oui |
+| `session.json` | dernière scène, enregistrée chaque minute et à la fermeture | oui |
+| `settings.json` | périphériques, dossiers de plugins, disposition | non |
+| `plugins.xml` | catalogue et liste noire | non |
+
+Les trois derniers sont dans `%APPDATA%\Console1202` ou `~/.config/Console1202`.
+
+### Portabilité des scènes
+
+Une scène ne contient ni nom de carte son ni chemin obligatoire. Un plugin est retrouvé par son
+identifiant VST3, commun aux deux systèmes, puis par son nom et son fabricant. S'il manque, son slot
+reste en place avec son état : la scène peut être réenregistrée sans rien perdre.
+
+```json
+{
+  "format": "console1202.scene",
+  "version": 1,
+  "name": "Concert",
+  "channels": [
+    { "name": "Chant", "strip": 1, "gainDb": 6.0, "eq": { "highDb": 2.0, "midDb": 0.0, "lowDb": -3.0 },
+      "fxDb": [-12.0, -80.0, -80.0, -80.0], "faderDb": -4.5, "routes": ["A1", "B1"],
+      "insertPre": { "bypass": false, "slots": [
+        { "type": "plugin", "wet": 1.0, "bypass": false, "parallel": false, "state": "VkMy...",
+          "plugin": { "format": "VST3", "uid": "c5d0998b", "name": "...", "manufacturer": "..." } } ] } }
+  ]
+}
+```
+
+La lecture tolère les champs inconnus, absents ou hors plage ; une version plus récente est refusée
+avec une explication.
+
+## Arborescence
+
+```
+├── CMakeLists.txt            options et bibliothèque du cœur
+├── cmake/                    dépendances (JUCE, PipeWire, JSON, doctest), avertissements
+├── src/
+│   ├── core/
+│   │   ├── model/            ConsoleSpec (console réelle), ConsoleState, SceneSerializer
+│   │   ├── dsp/              ConsoleEngine, MultiFx (16 programmes), filtres
+│   │   ├── rack/             IRackEffect, RackSlot, Rack
+│   │   └── util/             loi de fader, échanges sans verrou
+│   ├── routing/              IAudioRouterBackend, RouterMixEngine, moteur simulé
+│   │   ├── voicemeeter/      backend Windows
+│   │   └── linux/            backend PipeWire / JACK
+│   ├── control/              ConsoleController, réglages de la machine
+│   ├── host/                 catalogue, analyse et chargement VST, fenêtres
+│   ├── ui/                   composants
+│   └── app/                  point d'entrée
+├── tests/
+│   ├── unit/                 cœur, contrôleur, faux Voicemeeter
+│   ├── integration/          vrais PipeWire et JACK, vrai plugin VST3
+│   └── plugins/              plugins de test (bon, planteur, figé)
+└── docs/
+```
