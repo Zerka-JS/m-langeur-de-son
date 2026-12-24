@@ -8,12 +8,12 @@ quelques minutes.
 **Prérequis**
 
 - Windows 10 ou 11, 64 bits.
-- Visual Studio 2022, charge de travail « Développement Desktop en C++ ». MinGW n'est pas accepté par JUCE.
+- Visual Studio 2022 ou 2026, charge de travail « Développement Desktop en C++ ». MinGW n'est pas accepté par JUCE.
 - CMake 3.24 ou plus récent (fourni avec Visual Studio), Git.
 - Pour l'utiliser : [Voicemeeter Potato](https://vb-audio.com/Voicemeeter/potato.htm), installé
   avec son programme officiel, puis un redémarrage du PC.
 
-**Compilation**, depuis « Developer PowerShell for VS 2022 » :
+**Compilation**, depuis « Developer PowerShell for VS » :
 
 ```powershell
 cmake -S . -B build -A x64
