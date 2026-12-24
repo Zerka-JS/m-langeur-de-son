@@ -37,7 +37,7 @@ struct Fixture
         const auto from = juce::File::getCurrentWorkingDirectory().getChildFile (juce::String::fromUTF8 (source));
         const auto to = plugins.getChildFile (from.getFileName());
         REQUIRE (from.exists());
-        REQUIRE (from.isDirectory() ? from.copyDirectoryTo (to) : from.copyFileTo (to));
+        REQUIRE ((from.isDirectory() ? from.copyDirectoryTo (to) : from.copyFileTo (to)));
         return to;
     }
     void scan (PluginHost& host, int timeoutMs = 3000)
