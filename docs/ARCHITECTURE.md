@@ -82,9 +82,9 @@ La correspondance est la même partout :
 |---|---|---|---|
 | Voies 1 à 5 | 1 à 5 | Hardware Input 1-5 | entrées choisies dans Réglages |
 | Voie 6 | aucun | à affecter (clic sur le nom de la voie) | idem |
-| Voie 7/8 | 6 | Voicemeeter Input (VAIO) | « Console 1202 – VAIO » |
-| Voie 9/10 | 7 | Voicemeeter AUX Input | « Console 1202 – AUX » |
-| Retour USB / 2-TRACK | 8 | VAIO3 | « Console 1202 – VAIO 3 » |
+| Voie 7/8 | 6 | Voicemeeter Input (VAIO) | « Console 1202 - Entrée virtuelle (VAIO) » |
+| Voie 9/10 | 7 | Voicemeeter AUX Input | « Console 1202 - Entrée AUX » |
+| Retour USB / 2-TRACK | 8 | VAIO3 | « Console 1202 - Entrée VAIO3 / USB » |
 
 L MIX R = A1, PHONES/CTRL ROOM = A2, AUX SEND = A3, USB OUT = B1. Ces rôles se changent en vue
 étendue, en cliquant sur le nom d'un bus.

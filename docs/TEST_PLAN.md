@@ -53,7 +53,7 @@ cmake --build build-tsan && ctest --test-dir build-tsan --output-on-failure
 |---|---|---|
 | L1 | Ubuntu, Fedora et Arch, sessions X11 et Wayland | la console s'ouvre, le son passe |
 | L2 | Réglages du son du système | trois sorties et trois micros « Console 1202 » |
-| L3 | Choisir le micro B1 dans Discord ou OBS | le mixage y arrive |
+| L3 | Choisir « Console 1202 - Sortie B1 » comme micro dans Discord ou OBS | le mixage y arrive |
 | L4 | `systemctl --user restart pipewire` pendant la lecture | reconnexion seule |
 | L5 | Brancher et débrancher une carte USB affectée à A1 | la liaison revient avec elle |
 | L6 | `PIPEWIRE_LATENCY=128/48000` | bloc de 128 affiché ; peu ou pas de décrochages |

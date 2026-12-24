@@ -142,6 +142,8 @@ private:
             setVisible (true);
         }
         void closeButtonPressed() override { juce::JUCEApplication::getInstance()->systemRequestedQuit(); }
+        // Quand aucune commande n'a le focus, JUCE envoie les touches à la fenêtre.
+        bool keyPressed (const juce::KeyPress& key) override { return getContentComponent()->keyPressed (key); }
     };
 
     juce::File settingsFile() const { return folder.getChildFile ("settings.json"); }

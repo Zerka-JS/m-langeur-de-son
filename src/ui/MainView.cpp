@@ -17,7 +17,9 @@ struct ToolWindow final : juce::DocumentWindow
         setUsingNativeTitleBar (true);
     }
     void closeButtonPressed() override { juce::MessageManager::callAsync (onClose); } // pas pendant son propre rappel
+    bool keyPressed (const juce::KeyPress& key) override { return onKey != nullptr && onKey (key); }
     std::function<void()> onClose;
+    std::function<bool (const juce::KeyPress&)> onKey; // raccourcis de la fenêtre principale
 };
 
 void showMessage (const juce::String& title, const juce::String& text)
@@ -29,8 +31,10 @@ void showMessage (const juce::String& title, const juce::String& text)
 class MainView::RackWindow final
 {
 public:
-    RackWindow (RackView& rack, std::function<void()> closed) : window (utf8 ("Rack d'effets — Console 1202"), std::move (closed))
+    RackWindow (RackView& rack, std::function<void()> closed, std::function<bool (const juce::KeyPress&)> onKey)
+        : window (utf8 ("Rack d'effets — Console 1202"), std::move (closed))
     {
+        window.onKey = std::move (onKey);
         window.setContentNonOwned (&rack, false);
         window.setResizable (true, false);
         window.setResizeLimits (kRackMinWidth, 300, 1200, 2000);
@@ -194,7 +198,8 @@ void MainView::setRackDetached (bool detached)
     else if (detached)
     {
         rack.setVisible (true);
-        rackWindow = std::make_unique<RackWindow> (rack, [safe = SafePointer (this)] { if (safe != nullptr) safe->setRackDetached (false); });
+        rackWindow = std::make_unique<RackWindow> (rack, [safe = SafePointer (this)] { if (safe != nullptr) safe->setRackDetached (false); },
+                                                   [this] (const juce::KeyPress& key) { return keyPressed (key); });
     }
     else
     {
