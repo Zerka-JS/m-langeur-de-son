@@ -96,6 +96,14 @@ public:
         juce::StringArray folders;
         for (const auto& f : settings.pluginFolders)
             folders.add (juce::String::fromUTF8 (f.c_str()));
+        // La session est chargée avant l'analyse : au premier lancement, le catalogue était encore vide.
+        // Sans fichier analysé (total nul), il n'a rien de nouveau à proposer. Après un arrêt brutal,
+        // PluginHost refuse tout chargement tant que l'utilisateur n'a pas donné son accord.
+        host->scanner().onProgress = [this]
+        {
+            if (const auto progress = host->scanner().progress(); ! progress.running && progress.total > 0)
+                controller->loadMissingPlugins();
+        };
         host->scanner().scan (folders);
         if (crashed)
             offerPluginsAfterCrash();
@@ -109,6 +117,7 @@ public:
         stopTimer();
         if (controller == nullptr) // processus d'analyse
             return;
+        host->scanner().onProgress = nullptr; // l'analyse peut se terminer pendant la fermeture
         saveSession();
         saveSettings();
         controller->stop();

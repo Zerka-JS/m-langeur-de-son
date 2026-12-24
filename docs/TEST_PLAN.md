@@ -13,7 +13,7 @@ chaque envoi.
 | `unit.mix` | matrice, gains, mute, solo du moteur Linux | ✓ | ✓ |
 | `unit.engine` | gain, PAD, PAN, AUX pré/post, insert post-fader, insert USB, retours FX et leurs sorties, PFL, LINE/USB, changement de fréquence | ✓ | ✓ |
 | `unit.voicemeeter` | connexion, édition, synchronisation, inserts audio, reconnexion — avec un **faux Voicemeeter** | ✓ | ✓ |
-| `unit.controller` | qui fait foi à la connexion, scènes hors ligne, racks, effet déplacé d'une colonne à l'autre, plugins absents | ✓ | ✓ |
+| `unit.controller` | qui fait foi à la connexion, scènes hors ligne, racks, effet déplacé d'une colonne à l'autre, plugins absents, puis chargés en fin d'analyse | ✓ | ✓ |
 | `integration.PipeWire` | vrai serveur : son joué dans VAIO, capté sur B1 et A1, serveur tué puis relancé, nettoyage | | ✓ |
 | `integration.JACK` | vrai serveur `jackd`, repli et reconnexion | | ✓ |
 | `integration.PluginHost` | vrai plugin VST3, plugin qui plante, plugin figé, état, latence, fenêtre | ✓ | ✓ |
@@ -74,6 +74,7 @@ cmake --build build-tsan && ctest --test-dir build-tsan --output-on-failure
 | P5 | Plugin à forte latence sur une seule voie, même source sur deux voies | aucun effet de peigne |
 | P6 | Tuer l'application pendant l'utilisation, relancer | la session revient sans plugins et propose de les recharger |
 | P7 | Glisser un plugin d'une colonne à l'autre, fenêtre ouverte, pendant la lecture ; puis avec Ctrl | il suit avec ses réglages ; la copie est indépendante ; pas de coupure |
+| P8 | Supprimer `plugins.xml` du dossier de réglages, relancer avec une session contenant un plugin | rouge pendant l'analyse, puis vert sans intervention |
 
 ## 5. Fidélité à la console
 

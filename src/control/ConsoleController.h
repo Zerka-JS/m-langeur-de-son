@@ -58,6 +58,10 @@ public:
     void loadScene (ConsoleState scene, bool isSessionRestore = false);
     ConsoleState captureScene(); // état courant, avec celui des plugins
 
+    // Nouvel essai pour les seuls plugins qui n'ont pas pu être chargés, par exemple parce que la scène
+    // a été ouverte avant la fin de l'analyse. Les effets en service ne sont ni coupés ni recréés.
+    void loadMissingPlugins();
+
     // À appeler environ 30 fois par seconde. Renvoie true si l'état a changé hors de l'UI.
     bool pump();
 
