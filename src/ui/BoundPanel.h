@@ -34,6 +34,8 @@ protected:
         control.addAndMakeVisible (control.knob);
         addAndMakeVisible (control);
     }
+    // Strips et bus offerts par le moteur connecté : Voicemeeter Banana n'a pas tout.
+    const RouterLayout& layout() const { return console.status().layout; }
     void follow (std::function<void (const ConsoleState&)> refresher) { refreshers.push_back (std::move (refresher)); }
 
     ConsoleController& console;
@@ -54,6 +56,12 @@ public:
             buttons[b] = std::make_unique<LedButton> (kBusNames[b], source + utf8 (" → bus ") + kBusNames[b], b < kNumHardwareBuses ? colour::ledGreen : colour::ledBlue);
             bind (*buttons[b], [mask, b] (auto& s) -> auto& { return mask (s)[b]; });
         }
+    }
+    void refresh() override
+    {
+        BoundPanel::refresh();
+        for (size_t b = 0; b < buttons.size(); ++b)
+            buttons[b]->setEnabled (layout().buses[b]);
     }
     void resized() override
     {

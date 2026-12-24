@@ -70,7 +70,7 @@ Quand la fréquence ou la taille de bloc change, l'audio passe sans effet jusqu'
 
 | | `VoicemeeterBackend` | `PipeWireJackBackend` |
 |---|---|---|
-| Qui mixe | Voicemeeter Potato | `RouterMixEngine`, dans notre nœud |
+| Qui mixe | Voicemeeter Banana ou Potato | `RouterMixEngine`, dans notre nœud |
 | Interface | API Remote officielle (`VoicemeeterRemote64.dll`) | libpipewire, sinon libjack |
 | Périphériques virtuels | ceux de Voicemeeter | 3 sorties et 3 micros créés à la volée |
 | Fait foi à la connexion | Voicemeeter (la console s'aligne) | la console |
@@ -78,21 +78,28 @@ Quand la fréquence ou la taille de bloc change, l'audio passe sans effet jusqu'
 
 La correspondance est la même partout :
 
-| Console | Strip | Sous Voicemeeter | Sous PipeWire |
-|---|---|---|---|
-| Voies 1 à 5 | 1 à 5 | Hardware Input 1-5 | entrées choisies dans Réglages |
-| Voie 6 | aucun | à affecter (clic sur le nom de la voie) | idem |
-| Voie 7/8 | 6 | Voicemeeter Input (VAIO) | « Console 1202 - Entrée virtuelle (VAIO) » |
-| Voie 9/10 | 7 | Voicemeeter AUX Input | « Console 1202 - Entrée AUX » |
-| Retour USB / 2-TRACK | 8 | VAIO3 | « Console 1202 - Entrée VAIO3 / USB » |
+| Console | Strip | Sous Potato | Sous Banana | Sous PipeWire |
+|---|---|---|---|---|
+| Voies 1 à 3 | 1 à 3 | Hardware Input 1-3 | Hardware Input 1-3 | entrées choisies dans Réglages |
+| Voies 4 et 5 | 4 et 5 | Hardware Input 4-5 | absents | idem |
+| Voie 6 | aucun | à affecter (clic sur l'entrée de la voie) | idem | idem |
+| Voie 7/8 | 6 | Voicemeeter Input (VAIO) | Voicemeeter Input (VAIO) | « Console 1202 - Entrée virtuelle (VAIO) » |
+| Voie 9/10 | 7 | Voicemeeter AUX Input | Voicemeeter AUX Input | « Console 1202 - Entrée AUX » |
+| Retour USB / 2-TRACK | 8 | VAIO3 | absent | « Console 1202 - Entrée VAIO3 / USB » |
 
-L MIX R = A1, PHONES/CTRL ROOM = A2, AUX SEND = A3, USB OUT = B1. Ces rôles se changent dans le
-mixeur, en cliquant sur le nom d'un bus.
+L MIX R = A1, PHONES/CTRL ROOM = A2, AUX SEND = A3, USB OUT = B1 : ces quatre bus existent dans les
+deux éditions. Ces rôles se changent dans le mixeur, en cliquant sur le nom d'un bus.
 
-### Voicemeeter Potato
+### Voicemeeter Banana et Potato
 
+- La console raisonne toujours en 8 strips et 8 bus : une scène est la même partout.
+  `RouterStatus::layout` dit ce que l'édition connectée offre. Le reste est grisé, n'est ni lu ni
+  écrit, et garde ses réglages dans la scène.
+- `VBVMR_GetVoicemeeterType` donne l'édition : 2 (Banana) ou 3 (Potato). Voicemeeter Standard est
+  refusé, et l'assistant l'explique. Passer d'une édition à l'autre ne demande pas de relancer la console.
+- Les numéros diffèrent : `Strip[3]` et `Bus[3]` sont VAIO et B1 sous Banana, l'entrée 4 et A4 sous
+  Potato. Seule la table `Edition` de `VoicemeeterBackend.cpp` les connaît, canaux audio compris.
 - `Login` au démarrage, `Logout` à la fermeture, une fois chacun.
-- `VBVMR_GetVoicemeeterType` doit renvoyer 3 (Potato) ; sinon l'assistant l'explique.
 - Les réglages sont lus et écrits par l'API. Une valeur que l'utilisateur vient de changer n'est pas
   écrasée par une lecture en retard : le fader ne « rebondit » pas.
 - L'audio passe par les inserts officiels (`VBVMR_AudioCallbackRegister`, entrées et sorties). Une

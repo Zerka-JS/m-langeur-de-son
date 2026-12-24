@@ -1,6 +1,6 @@
 // Moteur de routage tournant « en arrière-plan ». La console et l'UI ne connaissent que ceci.
 //
-//   Windows : VoicemeeterBackend     (Voicemeeter Potato, API Remote officielle)
+//   Windows : VoicemeeterBackend     (Voicemeeter Banana ou Potato, API Remote officielle)
 //   Linux   : PipeWireJackBackend    (graphe PipeWire natif, repli sur JACK)
 //   Tests   : SimulatedBackend
 //

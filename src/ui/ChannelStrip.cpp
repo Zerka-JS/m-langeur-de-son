@@ -76,7 +76,7 @@ void ChannelStrip::refresh()
     const auto name = state.name.empty() ? juce::String (spec::kChannelNames[(size_t) channel]) : utf8 (state.name);
     if (title.getButtonText() != name)
         title.setButtonText (name);
-    title.setAlpha (state.strip == kUnassigned && ! state.usbInput ? 0.5f : 1.0f);
+    title.setAlpha (layout().hasStrip (state.strip) ? 1.0f : 0.5f);
     inserts.setToggleState (! state.preFaderInsert.slots.empty() || ! state.postFaderInsert.slots.empty(), juce::dontSendNotification);
     const float level = console.engine().readChannelPeak (channel);
     meter.push (level);
@@ -131,27 +131,53 @@ void ChannelStrip::paint (juce::Graphics& g)
         g.drawHorizontalLine (k->getBottom(), 6.0f, (float) (kWidth - 6));
 }
 
-juce::PopupMenu channelInputMenu (ConsoleController& console, int channel)
+namespace
+{
+// `field` renvoie le numéro de strip de la voie ou du retour USB. Un strip n'alimente qu'une colonne :
+// choisir une entrée déjà prise échange les deux.
+template <typename Field> juce::PopupMenu inputMenu (ConsoleController& console, Field field)
 {
     const auto& state = console.state();
-    const auto& ch = state.channels[(size_t) channel];
+    const auto& status = console.status();
     juce::PopupMenu menu;
     for (int strip = kUnassigned; strip < kNumStrips; ++strip)
     {
-        // Un strip n'alimente qu'une voie : choisir une entrée déjà prise échange les deux voies.
-        const bool isUsb = strip != kUnassigned && strip == state.usbReturn.strip;
-        menu.addItem (stripName (strip) + (isUsb ? utf8 (" — retour USB") : juce::String()), ! isUsb, ch.strip == strip, [&console, channel, strip]
+        const bool available = strip == kUnassigned || status.layout.hasStrip (strip);
+        auto text = stripName (strip);
+        if (! available)
+            text << utf8 (" — absente de ") << utf8 (status.engineName);
+        else if (strip != kUnassigned && strip == state.usbReturn.strip)
+            text << utf8 (" — retour USB");
+        menu.addItem (text, available, field (state) == strip, [&console, field, strip]
         {
             console.edit ([&] (ConsoleState& s)
             {
-                auto& mine = s.channels[(size_t) channel];
-                for (auto& other : s.channels)
-                    if (&other != &mine && strip != kUnassigned && other.strip == strip)
-                        other.strip = mine.strip;
-                mine.strip = strip;
+                int& mine = field (s);
+                const auto exchange = [&] (int& other)
+                {
+                    if (&other != &mine && strip != kUnassigned && other == strip)
+                        other = mine;
+                };
+                for (auto& c : s.channels)
+                    exchange (c.strip);
+                exchange (s.usbReturn.strip);
+                mine = strip;
             });
         });
     }
+    return menu;
+}
+} // namespace
+
+juce::PopupMenu usbInputMenu (ConsoleController& console)
+{
+    return inputMenu (console, [] (auto& s) -> auto& { return s.usbReturn.strip; });
+}
+
+juce::PopupMenu channelInputMenu (ConsoleController& console, int channel)
+{
+    const auto& ch = console.state().channels[(size_t) channel];
+    auto menu = inputMenu (console, [i = (size_t) channel] (auto& s) -> auto& { return s.channels[i].strip; });
     if (! spec::isStereoChannel (channel))
     {
         menu.addSeparator();

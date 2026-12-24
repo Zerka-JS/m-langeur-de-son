@@ -214,4 +214,54 @@ TEST_CASE ("le sélecteur 1-16 de la console suit l'effet interne")
     CHECK_FALSE (c.consoleEffectSlot().has_value());
 }
 
+TEST_CASE ("une scène faite sur Potato traverse Banana sans rien perdre")
+{
+    test::FakeVoicemeeter vm;
+    VoicemeeterBackend backend (vm.loader());
+    Loader loader;
+    ConsoleController c (backend, loader);
+    auto scene = ConsoleState::makeDefault();
+    scene.channels[0].faderDb = -5.0f;
+    scene.channels[0].routes = { true, false, false, true, false, false, false, true }; // A1, A4, B3
+    scene.channels[3].faderDb = -14.0f; // entrée 4
+    scene.channels[3].solo = true;
+    scene.usbReturn.gainDb = -3.0f;     // VAIO 3
+    scene.buses[A4].gainDb = -8.0f;
+    scene.sanitise();
+    c.start();
+    c.loadScene (scene);
+    vm.launch (vmr::editionBanana);
+    REQUIRE (waitUntil ([&] { c.pump(); return c.status().isConnected() && vm.value ("Strip[0].Gain") == -5.0f; }));
+    CHECK (vm.value ("Strip[0].A1") == 1.0f);
+    CHECK (vm.writeCount ("Strip[3].Gain") == 0); // VAIO n'est pas l'entrée 4
+    CHECK (vm.writeCount ("Bus[3].Gain") == 0);   // B1 n'est pas A4
+
+    REQUIRE (waitUntil ([&] { return vm.callbackActive.load(); }));
+    for (int i = 0; i < 20; ++i)
+    {
+        vm.runAudio();
+        c.pump();
+    }
+    CHECK (c.engine().sampleRate() == 48000.0);
+    vm.userChanges ("Strip[3].Gain", -9.0f); // VAIO : voie 7/8
+    REQUIRE (waitUntil ([&] { c.pump(); return c.state().channels[6].faderDb == -9.0f; }));
+
+    // Banana redémarre et fait foi, sauf pour ce qu'il n'a pas.
+    vm.quit();
+    REQUIRE (waitUntil ([&] { c.pump(); return ! c.status().isConnected(); }));
+    vm.launch (vmr::editionBanana);
+    vm.userChanges ("Bus[2].Gain", -6.0f);
+    REQUIRE (waitUntil ([&] { c.pump(); return c.state().buses[A3].gainDb == -6.0f; }));
+
+    auto expected = scene;
+    expected.channels[6].faderDb = -9.0f;
+    expected.buses[A3].gainDb = -6.0f;
+    CHECK (scene::toJson (c.captureScene()) == scene::toJson (expected));
+
+    // Potato revient : il fait foi, mais avec ses propres réglages pour toutes les places.
+    vm.launch();
+    vm.userChanges ("Strip[3].Gain", -21.0f);
+    CHECK (waitUntil ([&] { c.pump(); return c.state().channels[3].faderDb == -21.0f; }));
+}
+
 TEST_SUITE_END();

@@ -112,7 +112,7 @@ private:
     std::atomic<bool> ready { false }, insideAudio { false };
     double preparedRate = 0.0;
     int preparedBlock = 0;
-    bool stripsDone = false; // processStrips() a bien précédé processBuses() dans ce bloc
+    std::atomic<bool> stripsDone { false }; // processStrips() a bien précédé processBuses() dans ce bloc ; remis à faux des deux côtés
     double blockSeconds = 0.0;
     std::atomic<float> load { 0.0f };
 };

@@ -321,4 +321,38 @@ TEST_CASE ("réglages et service pendant que l'audio tourne")
     CHECK_FALSE (broken);
 }
 
+TEST_CASE ("Banana : les strips et bus absents sont ignorés, le reste fonctionne")
+{
+    EngineHarness h;
+    h.layout = kBananaLayout;
+    auto s = neutral();
+    // Tout ce qui peut viser une place absente : effets sur la voie 4, retour USB, PFL, AUX, master.
+    s.channels[3].pfl = true;
+    s.channels[0].fxDb[0] = 0.0f;
+    s.channels[7].usbInput = true;
+    s.fx[0].routes = { true, false, false, true, true, true, false, true };
+    s.master.auxBus = A5;
+    s.master.monitorBus = B3;
+    h.engine.setState (s);
+    h.engine.channelRack (3, ConsoleEngine::InsertPoint::preFader).setEntries ({ { std::make_shared<RackSlot> (std::make_shared<FakeEffect> (2.0f, 500)), false } });
+    h.engine.usbReturnRack().setEntries ({ { std::make_shared<RackSlot> (std::make_shared<FakeEffect> (2.0f, 700)), false } });
+    h.engine.fxRack (0).setEntries ({ { std::make_shared<RackSlot> (std::make_shared<FakeEffect> (0.5f)), false } });
+    h.setInput (0, 0.2f, 0.2f); // voie 1
+    h.setInput (6, 0.1f, 0.1f); // voie 9/10 : LINE, faute d'entrée USB
+    h.settle();
+    CHECK (h.last (A1) == doctest::Approx (0.2f + 0.1f + 0.5f * 0.2f).epsilon (0.01));
+    CHECK (h.last (A4) == 0.0f);
+
+    // Les effets d'une voie absente ne retardent pas les autres.
+    h.setInput (0, 0.0f, 0.0f);
+    h.setInput (6, 0.0f, 0.0f);
+    h.settle();
+    CHECK (test::nonZeroPositions (h.impulse ({ 0 }, A1)).front() == 0);
+
+    s.master.mainBus = A4;
+    h.engine.setState (s);
+    h.settle();
+    CHECK (h.last (A1) == doctest::Approx (0.0f));
+}
+
 TEST_SUITE_END();

@@ -35,7 +35,7 @@ Les sections sont à la même hauteur dans toutes les colonnes, pour se lire en 
 
 | Section | Voie | USB | FX 1–4 | L MIX R |
 |---|---|---|---|---|
-| Entrée | choix de l'entrée, canal si mono | entrée | – | choix du bus de sortie |
+| Entrée | choix de l'entrée, canal si mono | choix de l'entrée | – | choix du bus de sortie |
 | **Effets** | avant et après le fader | avant le fader | le rack du bus | insert master |
 | Départs | AUX et PRE, FX 1–4 | – | retour vers AUX | AUX SEND, casque |
 | Tonalité | GAIN, PAD, 80 Hz ou USB, égaliseur | – | SEND, PARAM | +48 V, POWER |
@@ -43,6 +43,9 @@ Les sections sont à la même hauteur dans toutes les colonnes, pour se lire en 
 | | PAN, MUTE, SOLO, PFL, PEAK | MUTE | MUTE | MUTE |
 | Fader | niveau et afficheur | idem | retour vers le mixage | sortie principale |
 
+- **Choix d'une entrée** déjà prise par une autre colonne : les deux colonnes échangent leurs entrées.
+- **Voicemeeter Banana** : les colonnes dont l'entrée n'existe pas sont estompées et leur entrée passe
+  en jaune ; les boutons et les niveaux de A4, A5 et B3 sont désactivés.
 - **Largeur** : 88 à 150 px par colonne, selon la fenêtre. En dessous, les voies défilent ; L MIX R
   et SORTIES restent visibles.
 - **Hauteur** : la place libre va pour 45 % aux effets, le reste au fader. La vue est réduite sous
@@ -83,7 +86,7 @@ Tranche : 1 colonne, avant fader. Master et bus : 2 colonnes, après traitement.
 ### `ChannelStrip`, de haut en bas
 Nom (menu : renommer, choisir l'entrée, source mono) · PAD et 80 Hz, ou USB en stéréo · GAIN · HIGH ·
 MID (mono seulement) · LOW · AUX et PRE · FX · PAN ou BAL · MUTE, SOLO · PFL, INS · PEAK · fader et afficheur.
-Une voie sans entrée est grisée.
+Le nom d'une voie sans entrée, ou dont l'entrée n'existe pas dans Banana, est grisé.
 
 ### `MasterSection`
 - DIGITAL EFFECTS : afficheur, sélecteur 1–16 à crans, PARAMETER, ON, SIGNAL, accès au rack.

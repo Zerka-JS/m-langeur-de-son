@@ -54,7 +54,7 @@ SettingsPanel::SettingsPanel (ConsoleController& c, PluginHost& h, AppSettings& 
 void SettingsPanel::timerCallback()
 {
     const auto now = console.backend().devices();
-    if (! std::equal (now.begin(), now.end(), shownDevices.begin(), shownDevices.end(), [] (const auto& a, const auto& b) { return a.id == b.id; }))
+    if (shownLayout != console.status().layout || ! std::equal (now.begin(), now.end(), shownDevices.begin(), shownDevices.end(), [] (const auto& a, const auto& b) { return a.id == b.id; }))
         refreshDevices();
     refreshPlugins();
 }
@@ -62,12 +62,19 @@ void SettingsPanel::timerCallback()
 void SettingsPanel::refreshDevices()
 {
     shownDevices = console.backend().devices();
+    shownLayout  = console.status().layout;
     const bool editable = console.backend().capabilities().canAssignDevices;
     const auto assignments = console.backend().deviceAssignments();
 
     const auto fill = [&] (juce::ComboBox& box, bool isInput, size_t index, const std::string& currentId)
     {
         box.clear (juce::dontSendNotification);
+        if (! (isInput ? shownLayout.strips[index] : shownLayout.buses[index]))
+        {
+            box.addItem ("Absente de " + utf8 (console.status().engineName), 1);
+            box.setSelectedId (1, juce::dontSendNotification);
+            return box.setEnabled (false);
+        }
         box.addItem (index == 0 ? "Automatique" : "Aucun", 1);
         box.setSelectedId (1, juce::dontSendNotification);
         std::vector<std::string> ids { {} };

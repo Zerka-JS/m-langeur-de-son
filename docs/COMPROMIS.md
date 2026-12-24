@@ -39,6 +39,8 @@ Au-delà de 16 384 échantillons de latence pour un slot, la compensation s'arr�
 
 ## Limites de l'API Voicemeeter
 
+- Banana n'a ni les entrées 4, 5 et VAIO 3, ni les bus A4, A5 et B3. Cinq colonnes au plus reçoivent
+  donc du son ; une colonne grisée revient en lui choisissant une autre entrée.
 - Les inserts audio ne servent qu'une application à la fois.
 - Les entrées virtuelles ont 8 canaux : les effets traitent les deux premiers, les autres passent intacts.
 - Fader, mute et solo restent dans Voicemeeter : un mute coupe donc aussi la queue de réverbération

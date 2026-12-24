@@ -4,8 +4,10 @@
 
 namespace c1202::ui
 {
-// Choix de l'entrée d'une voie et, si elle est mono, de son canal. Partagé avec le mixeur.
+// Choix de l'entrée d'une voie et, si elle est mono, de son canal ; de l'entrée du retour USB.
+// Partagés avec le mixeur.
 juce::PopupMenu channelInputMenu (ConsoleController&, int channel);
+juce::PopupMenu usbInputMenu (ConsoleController&);
 
 // Une tranche de la console fidèle. De haut en bas, l'ordre de l'original : PAD et coupe-bas, GAIN,
 // égaliseur, AUX, FX, PAN, PFL, fader.

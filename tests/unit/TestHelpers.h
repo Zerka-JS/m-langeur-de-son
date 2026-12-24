@@ -80,6 +80,7 @@ struct EngineHarness
     static constexpr int kBlock = 256;
 
     ConsoleEngine engine;
+    RouterLayout layout; // les strips et bus absents arrivent sans canaux, comme sous Banana
     std::array<StripParams, kNumStrips> strips;
     std::array<std::array<std::vector<float>, 2>, kNumStrips> in;
     std::array<std::array<std::vector<float>, 2>, kNumBuses> out;
@@ -118,7 +119,8 @@ struct EngineHarness
         sb.audible = audibleStrips (strips);
         for (size_t s = 0; s < work.size(); ++s)
         {
-            sb.channels[s]  = { work[s][0].data(), work[s][1].data() };
+            if (layout.strips[s])
+                sb.channels[s] = { work[s][0].data(), work[s][1].data() };
             sb.faderGain[s] = faderGain (strips[s].gainDb);
         }
         engine.processStrips (sb);
@@ -132,11 +134,12 @@ struct EngineHarness
             {
                 std::fill (out[b][side].begin(), out[b][side].end(), 0.0f);
                 for (size_t s = 0; s < work.size(); ++s)
-                    if (strips[s].routes[b] && sb.audible[s])
+                    if (strips[s].routes[b] && sb.audible[s] && layout.strips[s])
                         for (int i = 0; i < kBlock; ++i)
                             out[b][side][(size_t) i] += work[s][side][(size_t) i] * sb.faderGain[s];
             }
-            bb.channels[b] = { out[b][0].data(), out[b][1].data() };
+            if (layout.buses[b])
+                bb.channels[b] = { out[b][0].data(), out[b][1].data() };
         }
         engine.processBuses (bb);
     }

@@ -1,5 +1,6 @@
 // Point d'entrée. Options :
 //   --demo          moteur simulé, sans Voicemeeter ni serveur audio (découverte, captures d'écran)
+//   --demo-banana   idem, avec les entrées et les bus de Voicemeeter Banana
 //   --scan-plugin   usage interne : ce processus analyse un seul plugin puis se termine
 #include "core/model/SceneSerializer.h"
 #include "routing/SimulatedBackend.h"
@@ -55,7 +56,7 @@ public:
     bool moreThanOneInstanceAllowed() override
     {
         const auto arguments = getCommandLineParameterArray();
-        return arguments.contains (PluginScanner::kChildFlag) || arguments.contains ("--demo");
+        return arguments.contains (PluginScanner::kChildFlag) || arguments.contains ("--demo") || arguments.contains ("--demo-banana");
     }
     void anotherInstanceStarted (const juce::String&) override { if (window != nullptr) window->toFront (true); }
 
@@ -69,12 +70,12 @@ public:
         }
 
         juce::LocalisedStrings::setCurrentMappings (new juce::LocalisedStrings (ui::utf8 (kFrench), false));
-        const bool demo = arguments.contains ("--demo");
+        const bool demoBanana = arguments.contains ("--demo-banana"), demo = demoBanana || arguments.contains ("--demo");
         folder = dataFolder (demo);
         folder.createDirectory();
         settings = AppSettings::fromJson (settingsFile().loadFileAsString().toStdString());
 
-        backend = demo ? std::make_unique<SimulatedBackend>() : createPlatformBackend();
+        backend = demo ? std::make_unique<SimulatedBackend> (demoBanana ? kBananaLayout : RouterLayout {}) : createPlatformBackend();
         backend->setDeviceAssignments (settings.devices);
         host       = std::make_unique<PluginHost> (folder);
         controller = std::make_unique<ConsoleController> (*backend, *host);
