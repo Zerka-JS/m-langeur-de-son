@@ -2,18 +2,21 @@ add_executable(console1202_unit_tests
     unit/main.cpp
     unit/ConsoleControllerTests.cpp
     unit/ConsoleEngineTests.cpp
+    unit/DjTests.cpp
     unit/DspTests.cpp
     unit/FakeVoicemeeter.cpp
+    unit/MediaTests.cpp
     unit/RackTests.cpp
     unit/RouterMixEngineTests.cpp
     unit/SceneTests.cpp
+    unit/StudioTests.cpp
     unit/VoicemeeterBackendTests.cpp)
 target_link_libraries(console1202_unit_tests PRIVATE console1202_core doctest::doctest nlohmann_json::nlohmann_json)
 target_include_directories(console1202_unit_tests PRIVATE unit)
 console1202_enable_warnings(console1202_unit_tests)
 
 # Une entrée CTest par suite : elles s'exécutent en parallèle et un échec se localise d'un coup d'œil.
-foreach(suite IN ITEMS scene dsp rack mix engine voicemeeter controller)
+foreach(suite IN ITEMS scene dsp rack mix engine voicemeeter controller media dj studio)
     add_test(NAME unit.${suite} COMMAND console1202_unit_tests --test-suite=${suite} --no-skipped-summary)
     set_tests_properties(unit.${suite} PROPERTIES TIMEOUT 60)
 endforeach()

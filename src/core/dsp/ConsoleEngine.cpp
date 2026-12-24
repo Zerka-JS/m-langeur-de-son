@@ -138,6 +138,7 @@ ConsoleEngine::Latency ConsoleEngine::latency() const noexcept
     for (auto& r : fxRacks)
         l.fx = std::max (l.fx, r.latencySamples());
     l.strips       = pre + post;
+    l.preFader     = pre;
     l.masterInsert = master.latencySamples();
     return l;
 }
@@ -201,7 +202,10 @@ void ConsoleEngine::prepare (double rate, int maxBlock)
     allocate (auxPreMix);
     allocate (auxPostMix);
     allocate (faderRamp);
+    allocate (guestScratch);
     auxPreAlign.prepare (kMaxCompensatedLatency);
+    for (auto* guest : guests)
+        guest->prepare (rate, maxBlock);
 }
 
 // --- Thread audio ---------------------------------------------------------------------------
@@ -248,6 +252,7 @@ void ConsoleEngine::processStrips (const StripBlock& block) noexcept
     const ScopedNoDenormals noDenormals;
     const auto start = Clock::now();
     const int n = block.numSamples;
+    lastBlock.store (n, std::memory_order_relaxed);
     active = params.read();
 
     clear (auxPreMix, n);
@@ -258,6 +263,10 @@ void ConsoleEngine::processStrips (const StripBlock& block) noexcept
         for (auto& mix : fxMix)
             clear (mix[side], n);
     }
+
+    cueWanted = active.anyPfl;
+    if (! guests.empty())
+        welcomeGuests (block);
 
     // Latence la plus longue à chaque étage : toutes les voies s'alignent dessus.
     int maxPre = 0, maxPost = 0;
@@ -321,6 +330,46 @@ void ConsoleEngine::processStrips (const StripBlock& block) noexcept
     leave();
 }
 
+void ConsoleEngine::welcomeGuests (const StripBlock& block) noexcept
+{
+    const int n = block.numSamples;
+    for (auto* guest : guests)
+        guest->beginBlock (n);
+    // Chacun écoute d'abord les entrées réelles : un enregistrement ne contient jamais l'autre invité.
+    for (size_t c = 0; c < channels.size(); ++c)
+    {
+        const auto& p = active.channels[c];
+        if (p.strip == kUnassigned)
+            continue;
+        const float* left  = block.channels[(size_t) p.strip][0];
+        const float* right = block.channels[(size_t) p.strip][1];
+        if (! p.stereo && p.source == MonoSource::sum)
+        {
+            for (int i = 0; i < n; ++i)
+                guestScratch[(size_t) i] = 0.5f * (left[i] + right[i]);
+            left = right = guestScratch.data();
+        }
+        else if (! p.stereo)
+            left = right = p.source == MonoSource::right ? right : left;
+        for (auto* guest : guests)
+            guest->captureInput ((int) c, left, right, n);
+    }
+
+    GuestMix mix;
+    mix.numSamples = n;
+    mix.sampleRate = block.sampleRate;
+    mix.cue        = { pflMix[0].data(), pflMix[1].data() };
+    for (size_t d = 0; d < mix.targets.size(); ++d)
+    {
+        const bool usb  = (int) d == kUsbDestination;
+        const int strip = usb ? active.usbStrip : active.channels[d].strip;
+        if (strip != kUnassigned)
+            mix.targets[d] = { block.channels[(size_t) strip], ! usb && ! active.channels[d].stereo };
+    }
+    for (auto* guest : guests)
+        cueWanted = guest->render (mix) || cueWanted;
+}
+
 void ConsoleEngine::processChannel (size_t index, const ChannelParams& p, const StripBlock& block, bool usbAvailable,
                                     int maxPre, int maxPost) noexcept
 {
@@ -378,6 +427,8 @@ void ConsoleEngine::processChannel (size_t index, const ChannelParams& p, const 
     const int preLatency = preRacks[index].process (stereo, n) ? preRacks[index].latencySamples() : 0;
     for (size_t side = 0; side < 2; ++side)
         ch.alignPre[side].process (stereo[side], n, maxPre - preLatency);
+    for (auto* guest : guests)
+        guest->captureChannel ((int) index, left, right, n);
 
     ch.pfl.setTarget (p.pfl ? 1.0f : 0.0f);
     ch.auxPre.setTarget (p.auxPre ? p.aux : 0.0f);
@@ -521,8 +572,8 @@ void ConsoleEngine::processBuses (const BusBlock& block) noexcept
     // --- Insert master et écoute PFL ---
     master.process (block.channels[(size_t) active.mainBus].data(), n);
 
-    pflFade.setTarget (active.anyPfl ? 1.0f : 0.0f);
-    if (active.monitorBus != kUnassigned && (active.anyPfl || pflFade.isSmoothing() || pflFade.value() > 0.0f))
+    pflFade.setTarget (cueWanted ? 1.0f : 0.0f);
+    if (active.monitorBus != kUnassigned && (cueWanted || pflFade.isSmoothing() || pflFade.value() > 0.0f))
     {
         const auto& monitor = block.channels[(size_t) active.monitorBus];
         for (int i = 0; i < n; ++i)
@@ -532,6 +583,9 @@ void ConsoleEngine::processBuses (const BusBlock& block) noexcept
                 monitor[side][i] += (pflMix[side][(size_t) i] - monitor[side][i]) * f;
         }
     }
+
+    for (auto* guest : guests)
+        guest->captureBuses (block, active.mainBus);
 
     const auto used = (float) ((blockSeconds + secondsSince (start)) * block.sampleRate / n);
     const float previous = load.load (std::memory_order_relaxed);

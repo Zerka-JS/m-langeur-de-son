@@ -1,6 +1,7 @@
 #include "MixerColumn.h"
 
 #include "ChannelStrip.h"
+#include "MediaUi.h"
 
 namespace c1202::ui
 {
@@ -10,9 +11,6 @@ constexpr int kInput = 22, kSends = 95, kTone = 92, kRoutes = 38, kPan = 46, kLi
 constexpr int kFixed = kInput + kSends + kTone + kRoutes + kPan + kLights + kValue + kName + 8 * kGap;
 
 const juce::Colour kUsbTint { 0xff4db6a5 }, kFxTint { 0xffd0634f }, kMasterTint { 0xffd9b44a };
-
-// Une teinte par voie, douce et bien distincte de sa voisine.
-juce::Colour channelTint (int channel) { return juce::Colour::fromHSV (std::fmod (0.55f + 0.38f * (float) channel, 1.0f), 0.42f, 0.78f, 1.0f); }
 
 juce::String channelPrefix (int channel) { return "Voie " + juce::String (spec::kChannelNames[(size_t) channel]) + utf8 (" · "); }
 

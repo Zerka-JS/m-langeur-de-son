@@ -267,6 +267,67 @@ TEST_CASE ("sélecteur LINE | USB : la voie stéréo prend le retour USB, sans d
     CHECK (h.last (A1) == doctest::Approx (0.4f).epsilon (0.01));
 }
 
+TEST_CASE ("invités : leur son entre dans la voie, avant ses réglages, et rien d'autre ne bouge")
+{
+    struct Guest final : IConsoleGuest
+    {
+        void prepare (double, int block) override { left.assign ((size_t) block, 0.4f); right.assign ((size_t) block, 0.2f); }
+        void captureInput (int channel, const float* l, const float*, int) noexcept override { seen[(size_t) channel] = l[0]; }
+        bool render (const GuestMix& mix) noexcept override
+        {
+            mix.add (destination, left.data(), right.data());
+            for (int i = 0; cue && i < mix.numSamples; ++i)
+                mix.cue[0][i] += 0.7f;
+            return cue;
+        }
+        void captureChannel (int channel, const float* l, const float*, int) noexcept override { after[(size_t) channel] = l[0]; }
+        void captureBuses (const BusBlock& b, int main) noexcept override { mainLevel = b.channels[(size_t) main][0][0]; }
+        std::vector<float> left, right;
+        std::array<float, spec::kNumChannels> seen {}, after {};
+        float mainLevel = 0.0f;
+        int destination = 7;
+        bool cue = false;
+    } guest;
+    EngineHarness h (&guest);
+    auto s = neutral();
+    s.channels[7].gainDb = 6.0206f;
+    h.engine.setState (s);
+    h.setInput (6, 0.1f, 0.1f); // l'entrée de la voie 9/10 reste audible
+    h.settle();
+    CHECK (h.last (A1, 0) == doctest::Approx (1.0f).epsilon (0.01));
+    CHECK (h.last (A1, 1) == doctest::Approx (0.6f).epsilon (0.01));
+    CHECK (guest.seen[7] == doctest::Approx (0.1f)); // l'entrée captée est celle du monde extérieur
+    CHECK (guest.after[7] == doctest::Approx (1.0f).epsilon (0.01));
+    CHECK (guest.mainLevel == doctest::Approx (h.last (A1)).epsilon (0.01));
+
+    h.strips[6].mute = true; // le mélangeur garde la main
+    h.settle();
+    CHECK (h.last (A1) == 0.0f);
+
+    guest.destination = 0; // voie mono : somme des deux côtés
+    h.settle();
+    CHECK (h.last (A1, 0) == doctest::Approx (0.3f).epsilon (0.01));
+    CHECK (h.last (A1, 1) == doctest::Approx (0.3f).epsilon (0.01));
+
+    guest.destination = kUsbDestination;
+    h.settle();
+    CHECK (h.last (A1, 0) == doctest::Approx (0.4f).epsilon (0.01));
+
+    h.strips[7].routes[A2] = true;
+    guest.cue = true; // écoute au casque
+    h.settle();
+    CHECK (h.last (A2) == doctest::Approx (0.7f).epsilon (0.01));
+    guest.cue = false;
+    h.settle();
+    CHECK (h.last (A2) == doctest::Approx (0.4f).epsilon (0.01));
+
+    guest.destination = 3;
+    s.channels[3].strip = kUnassigned; // voie sans entrée : silence, pas de plantage
+    h.engine.setState (s);
+    h.settle();
+    CHECK (h.last (A1) == 0.0f);
+}
+
 TEST_CASE ("changement de fréquence ou de taille de bloc : préparation puis reprise")
 {
     EngineHarness h;

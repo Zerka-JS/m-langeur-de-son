@@ -2,6 +2,7 @@
 //   --demo          moteur simulé, sans Voicemeeter ni serveur audio (découverte, captures d'écran)
 //   --scan-plugin   usage interne : ce processus analyse un seul plugin puis se termine
 #include "core/model/SceneSerializer.h"
+#include "host/AudioFiles.h"
 #include "routing/SimulatedBackend.h"
 #include "ui/MainView.h"
 
@@ -14,6 +15,12 @@ namespace
 juce::File dataFolder (bool demo)
 {
     return juce::File::getSpecialLocation (juce::File::userApplicationDataDirectory).getChildFile (demo ? "Console1202-demo" : "Console1202");
+}
+
+// Prises du studio et sets des platines : avec la musique de l'utilisateur, faciles à retrouver.
+juce::File recordingsFolder (const juce::File& data, bool demo)
+{
+    return demo ? data.getChildFile ("Enregistrements") : juce::File::getSpecialLocation (juce::File::userMusicDirectory).getChildFile ("Console 1202");
 }
 
 // Textes du sélecteur de fichiers de JUCE, utilisé sous Linux quand ni zenity ni kdialog n'est installé.
@@ -80,6 +87,20 @@ public:
         controller = std::make_unique<ConsoleController> (*backend, *host);
         controller->onEffectAboutToClose = [this] (IRackEffect& e) { pluginWindows.close (e); };
 
+        // Le studio et les platines sont des invités de la console : présents avant que l'audio démarre.
+        const auto recordings = recordingsFolder (folder, demo);
+        controller->engine().addGuest (djEngine);
+        controller->engine().addGuest (studioEngine);
+        media  = std::make_unique<MediaPool> (audiofiles::decoder());
+        dj     = std::make_unique<DjController> (djEngine, *media);
+        studio = std::make_unique<StudioController> (studioEngine, controller->engine(), *media, recordings.getChildFile ("Studio").getFullPathName().toStdString());
+        dj->restore (djFile().loadFileAsString().toStdString());
+        if (auto disk = studio::fromJson (studioFile().loadFileAsString().toStdString()); disk.project)
+            studio->open (std::move (*disk.project));
+        else if (studioFile().existsAsFile()) // illisible : mis de côté plutôt qu'écrasé
+            studioFile().moveFileTo (folder.getNonexistentChildFile ("studio-illisible", ".json"));
+        savedRevision = studio->revision();
+
         // Témoin d'exécution : s'il est encore là, la session précédente ne s'est pas terminée normalement.
         const bool crashed = runningMarker().existsAsFile();
         runningMarker().create();
@@ -87,7 +108,7 @@ public:
         if (const auto session = scene::fromJson (sessionFile().loadFileAsString().toStdString()))
             controller->loadScene (*session.state, true);
 
-        view = std::make_unique<ui::MainView> (*controller, *host, pluginWindows, settings);
+        view = std::make_unique<ui::MainView> (*controller, *studio, *dj, *host, pluginWindows, settings, recordings.getChildFile ("Sets DJ"));
         view->onSettingsChanged = [this] { saveSettings(); };
         window = std::make_unique<Window> (*view);
         view->raiseRackWindow();
@@ -112,10 +133,17 @@ public:
         saveSession();
         saveSettings();
         controller->stop();
+        studio->shutdown(); // garde la prise en cours
+        dj->stopRecording();
+        saveStudio();
+        saveDj();
         pluginWindows.closeAll();
         window.reset();
         view.reset();
+        studio.reset();
+        dj.reset();
         controller.reset();
+        media.reset();
         host.reset();
         backend.reset();
         runningMarker().deleteFile();
@@ -149,19 +177,31 @@ private:
 
     juce::File settingsFile() const { return folder.getChildFile ("settings.json"); }
     juce::File sessionFile() const { return folder.getChildFile ("session.json"); }
+    juce::File studioFile() const { return folder.getChildFile ("studio.json"); }
+    juce::File djFile() const { return folder.getChildFile ("platines.json"); }
     juce::File runningMarker() const { return folder.getChildFile ("session-en-cours"); }
 
     static void write (const juce::File& file, const std::string& text) { file.replaceWithText (juce::String::fromUTF8 (text.c_str()), false, false, "\n"); }
     void saveSettings() { write (settingsFile(), settings.toJson()); }
     void saveSession() { write (sessionFile(), scene::toJson (controller->captureScene())); }
+    void saveStudio()
+    {
+        write (studioFile(), studio::toJson (studio->project()));
+        savedRevision = studio->revision();
+    }
+    void saveDj() { write (djFile(), dj->toJson()); }
     void timerCallback() override
     {
         if (stopRequested != 0)
             return quit();
+        // Le travail du studio est mis à l'abri dans les secondes qui suivent.
+        if (sinceLastSave % 5000 == 0 && studio->revision() != savedRevision)
+            saveStudio();
         if ((sinceLastSave += kTickMs) >= 60000)
         {
             sinceLastSave = 0;
             saveSession();
+            saveDj();
         }
     }
 
@@ -198,7 +238,13 @@ private:
     std::unique_ptr<IAudioRouterBackend> backend;
     std::unique_ptr<PluginHost> host;
     PluginWindows pluginWindows;
+    DjEngine djEngine; // détruits après la console, dont l'audio les appelle
+    StudioEngine studioEngine;
+    std::uint32_t savedRevision = 0;
     std::unique_ptr<ConsoleController> controller;
+    std::unique_ptr<MediaPool> media;
+    std::unique_ptr<DjController> dj;
+    std::unique_ptr<StudioController> studio;
     std::unique_ptr<ui::MainView> view;
     std::unique_ptr<Window> window;
 };

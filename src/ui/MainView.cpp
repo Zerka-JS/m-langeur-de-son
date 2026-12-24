@@ -7,6 +7,7 @@ namespace c1202::ui
 namespace
 {
 constexpr int kToolbarHeight = 40, kStatusHeight = 26, kRackMinWidth = 380;
+constexpr float kSideShare = 0.32f; // part de la largeur donnée au mélangeur latéral
 
 // Fenêtre annexe dont la croix se contente de prévenir.
 struct ToolWindow final : juce::DocumentWindow
@@ -103,8 +104,12 @@ void MainView::StatusBar::paint (juce::Graphics& g)
 }
 
 // --- Vue principale -------------------------------------------------------------------------
-MainView::MainView (ConsoleController& c, PluginHost& h, PluginWindows& w, AppSettings& s)
-    : console (c), host (h), settings (s), mixer (c, h, w), rack (c, h, w), statusBar (c), diagnostic (c)
+MainView::MainView (ConsoleController& c, StudioController& st, DjController& d, PluginHost& h, PluginWindows& w, AppSettings& s, const juce::File& djRecordings)
+    : console (c), studio (st), dj (d), host (h), settings (s), mixer (c, h, w), studioView (c, st, s), djView (c, d, djRecordings), sideMixer (c, st, d), rack (c, h, w),
+      statusBar (c), diagnostic (c),
+      studioButton ("STUDIO", utf8 ("Pistes, enregistrement et mixage. Le mélangeur reste sur le côté ; un second clic revient au mixeur."), colour::ledYellow),
+      djButton ("PLATINES DJ", utf8 ("Deux platines pour mixer vos morceaux. Le mélangeur reste sur le côté ; un second clic revient au mixeur."), juce::Colour (0xffff8d3f)),
+      panicButton ("COUPER TOUT", utf8 ("Urgence (F12) : coupe toutes les sorties. Un second clic remet chaque sortie comme avant."), colour::ledRed)
 {
     // Toutes les fenêtres (plugins exclus) partagent le même style.
     juce::LookAndFeel::setDefaultLookAndFeel (&theme);
@@ -122,8 +127,13 @@ MainView::MainView (ConsoleController& c, PluginHost& h, PluginWindows& w, AppSe
 
     sceneButton.onClick     = [this] { showSceneMenu(); };
     settingsButton.onClick  = [this] { showSettingsMenu(); };
-    mixerButton.onClick     = [this] { settings.consoleView = false; applyLayout(); };
-    consoleButton.onClick   = [this] { settings.consoleView = true; applyLayout(); };
+    mixerButton.onClick     = [this] { show (MainMode::mixer); };
+    consoleButton.onClick   = [this] { show (MainMode::console); };
+    studioButton.onEdit     = [this] (bool on) { show (on ? MainMode::studio : MainMode::mixer); };
+    djButton.onEdit         = [this] (bool on) { show (on ? MainMode::dj : MainMode::mixer); };
+    panicButton.setColour (juce::TextButton::buttonColourId, juce::Colour (0xff8c2b25));
+    panicButton.onEdit      = [this] (bool on) { console.setPanic (on); };
+    studioView.onSettingsChanged = [this] { if (onSettingsChanged) onSettingsChanged(); };
     rackButton.setTooltip (utf8 ("Chaîne par chaîne : ordre, parallèle, dry/wet, CPU et latence"));
     rackButton.onClick      = [this] { settings.rackShown = ! settings.rackShown; applyLayout(); };
     rack.onToggleDetached   = [this] { settings.rackDetached = ! settings.rackDetached; applyLayout(); };
@@ -131,17 +141,19 @@ MainView::MainView (ConsoleController& c, PluginHost& h, PluginWindows& w, AppSe
     statusBar.onClick       = [this] { diagnostic.setDismissable (console.status().isConnected()); diagnostic.setVisible (true); };
     statusBar.setMouseCursor (juce::MouseCursor::PointingHandCursor);
 
-    for (auto* child : std::initializer_list<juce::Component*> { &sceneButton, &settingsButton, &mixerButton, &consoleButton, &rackButton })
+    for (auto* child : std::initializer_list<juce::Component*> { &sceneButton, &settingsButton, &mixerButton, &consoleButton, &studioButton, &djButton, &panicButton, &rackButton })
         toolbar.addAndMakeVisible (child);
     for (auto* child : std::initializer_list<juce::Component*> { &toolbar, &mixer, &surface, &statusBar })
         addAndMakeVisible (child);
+    for (auto* child : std::initializer_list<juce::Component*> { &studioView, &djView, &sideMixer })
+        addChildComponent (child);
     addChildComponent (rack);
     addChildComponent (diagnostic);
     setWantsKeyboardFocus (true);
 
-    setSize (settings.consoleView ? 1010 : 1640, settings.consoleView ? 780 : 900);
+    const bool small = settings.mode == MainMode::console;
+    setSize (small ? 1010 : 1640, small ? 780 : 900);
     applyLayout();
-    startTimerHz (30);
 }
 
 MainView::~MainView()
@@ -153,8 +165,22 @@ MainView::~MainView()
 
 void MainView::timerCallback()
 {
+    // Le studio et les platines avancent toujours, même cachés. Formes d'onde à 60 images par seconde,
+    // console à 30 : interroger Voicemeeter plus souvent ne servirait à rien.
+    studio.pump();
+    dj.pump();
+    if (settings.mode == MainMode::studio)
+        studioView.refresh();
+    else if (settings.mode == MainMode::dj)
+        djView.refresh();
+    skipConsole = hasSideMixer() && ! skipConsole;
+    if (skipConsole)
+        return;
+
     console.pump();
-    if (settings.consoleView)
+    if (hasSideMixer())
+        sideMixer.refresh();
+    else if (settings.mode == MainMode::console)
     {
         for (auto& s : surface.strips)
             s->refresh();
@@ -165,6 +191,8 @@ void MainView::timerCallback()
     if (rack.isShowing())
         rack.refresh();
     statusBar.repaint();
+    panicButton.setCurrent (console.isPanic());
+    panicButton.setButtonText (console.isPanic() ? utf8 ("REMETTRE LE SON") : juce::String ("COUPER TOUT"));
 
     const auto title = utf8 (console.state().sceneName) + utf8 ("  ▾");
     if (sceneButton.getButtonText() != title)
@@ -182,12 +210,27 @@ void MainView::timerCallback()
     wasConnected = connected;
 }
 
+void MainView::show (MainMode mode)
+{
+    settings.mode = mode;
+    applyLayout();
+    grabKeyboardFocus(); // les raccourcis de la nouvelle vue répondent tout de suite
+}
+
 void MainView::applyLayout()
 {
-    mixer.setVisible (! settings.consoleView);
-    surface.setVisible (settings.consoleView);
-    mixerButton.setToggleState (! settings.consoleView, juce::dontSendNotification);
-    consoleButton.setToggleState (settings.consoleView, juce::dontSendNotification);
+    const auto mode = settings.mode;
+    mixer.setVisible (mode == MainMode::mixer);
+    surface.setVisible (mode == MainMode::console);
+    studioView.setVisible (mode == MainMode::studio);
+    djView.setVisible (mode == MainMode::dj);
+    sideMixer.setVisible (hasSideMixer());
+    panicButton.setVisible (! hasSideMixer()); // sinon, il est en haut du mélangeur latéral
+    mixerButton.setToggleState (mode == MainMode::mixer, juce::dontSendNotification);
+    consoleButton.setToggleState (mode == MainMode::console, juce::dontSendNotification);
+    studioButton.setCurrent (mode == MainMode::studio);
+    djButton.setCurrent (mode == MainMode::dj);
+    startTimerHz (hasSideMixer() ? 60 : 30);
     rackButton.setToggleState (settings.rackShown, juce::dontSendNotification);
 
     rackWindow.reset();
@@ -244,13 +287,20 @@ void MainView::resized()
     const auto statusArea = area.removeFromBottom (juce::roundToInt (kStatusHeight * barScale));
     placeBar (statusBar, statusArea);
     auto bar = toolbar.getLocalBounds().reduced (8, 6);
-    sceneButton.setBounds (bar.removeFromLeft (220));
+    // Dans une fenêtre étroite, les boutons se resserrent mais aucun ne disparaît, surtout pas l'urgence.
+    const bool tight = bar.getWidth() < 1166;
+    sceneButton.setBounds (bar.removeFromLeft (tight ? juce::jlimit (100, 220, bar.getWidth() - 613) : 220));
     bar.removeFromLeft (6);
-    settingsButton.setBounds (bar.removeFromLeft (110));
-    rackButton.setBounds (bar.removeFromRight (120));
-    bar.removeFromRight (12);
-    consoleButton.setBounds (bar.removeFromRight (120));
-    mixerButton.setBounds (bar.removeFromRight (90));
+    settingsButton.setBounds (bar.removeFromLeft (tight ? 92 : 110));
+    rackButton.setBounds (bar.removeFromRight (tight ? 86 : 110));
+    bar.removeFromRight (tight ? 4 : 12);
+    djButton.setBounds (bar.removeFromRight (tight ? 92 : 124));
+    bar.removeFromRight (3);
+    studioButton.setBounds (bar.removeFromRight (tight ? 68 : 100));
+    bar.removeFromRight (tight ? 4 : 12);
+    consoleButton.setBounds (bar.removeFromRight (tight ? 92 : 116));
+    mixerButton.setBounds (bar.removeFromRight (tight ? 62 : 84));
+    panicButton.setBounds (bar.removeFromRight (tight ? 98 : 140).reduced (tight ? 2 : 10, 0));
     diagnostic.setBounds (getLocalBounds().withBottom (statusArea.getY()));
 
     const bool docked = settings.rackShown && ! settings.rackDetached;
@@ -264,7 +314,30 @@ void MainView::resized()
     if (! docked)
         rack.setTransform ({});
 
-    if (settings.consoleView)
+    if (hasSideMixer())
+    {
+        // Le mélangeur d'abord : il a toujours sa place, la vue prend le reste.
+        juce::Component& view = settings.mode == MainMode::studio ? (juce::Component&) studioView : djView;
+        const int minWidth    = settings.mode == MainMode::studio ? StudioView::kMinWidth : DjView::kMinWidth;
+        const int minHeight   = settings.mode == MainMode::studio ? StudioView::kMinHeight : DjView::kMinHeight;
+        const int extra       = docked ? kRackMinWidth : 0;
+        const float large     = fit (MixerView::kNominalWidth + extra, MixerView::kNominalHeight);
+        const float scale     = std::max (0.3f, large > 1.0f ? large : std::min (1.0f, fit (minWidth + SideMixer::kMinWidth + extra, minHeight)));
+        const auto place = [scale] (juce::Component& c, juce::Rectangle<int> space)
+        {
+            c.setTransform (juce::AffineTransform::scale (scale).translated (space.getPosition()));
+            c.setBounds (0, 0, juce::roundToInt (std::ceil ((float) space.getWidth() / scale)), juce::roundToInt (std::ceil ((float) space.getHeight() / scale)));
+        };
+        const float room = (float) area.getWidth() / scale - (float) extra;
+        const float side = juce::jlimit ((float) SideMixer::kMinWidth, (float) SideMixer::kFullWidth, std::min (room * kSideShare, room - (float) minWidth));
+        place (sideMixer, area.removeFromRight (juce::roundToInt (side * scale)));
+        if (docked)
+            dockRack (scale);
+        place (view, area);
+        return;
+    }
+
+    if (settings.mode == MainMode::console)
     {
         // La console garde ses proportions, centrée dans la place disponible.
         if (docked)
@@ -292,6 +365,15 @@ bool MainView::keyPressed (const juce::KeyPress& key)
 {
     using juce::KeyPress;
     using juce::ModifierKeys;
+    if (key.isKeyCode (KeyPress::F12Key)) // dans toutes les vues
+    {
+        console.setPanic (! console.isPanic());
+        return true;
+    }
+    if (settings.mode == MainMode::studio && studioView.handleKey (key))
+        return true;
+    if (settings.mode == MainMode::dj && djView.handleKey (key))
+        return true;
     if (key == KeyPress ('o', ModifierKeys::commandModifier, 0)) openScene();
     else if (key == KeyPress ('n', ModifierKeys::commandModifier, 0)) newScene();
     else if (key == KeyPress ('s', ModifierKeys::commandModifier, 0)) saveScene (false);

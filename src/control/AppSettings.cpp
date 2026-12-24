@@ -6,11 +6,17 @@ namespace c1202
 {
 using Json = nlohmann::json;
 
+namespace
+{
+constexpr std::array<const char*, 4> kModes { "mixer", "console", "studio", "dj" };
+}
+
 std::string AppSettings::toJson() const
 {
     return Json { { "devices", { { "inputs", devices.inputs }, { "outputs", devices.outputs } } },
                   { "pluginFolders", pluginFolders },
-                  { "consoleView", consoleView },
+                  { "view", kModes[(size_t) mode] },
+                  { "studioProject", studioProject },
                   { "rackShown", rackShown },
                   { "rackDetached", rackDetached } }
         .dump (2, ' ', false, Json::error_handler_t::replace);
@@ -42,7 +48,14 @@ AppSettings AppSettings::fromJson (std::string_view text)
         readStrings (*d, "outputs", [&s] (size_t i, std::string v) { if (i < s.devices.outputs.size()) s.devices.outputs[i] = std::move (v); });
     }
     readStrings (root, "pluginFolders", [&s] (size_t, std::string v) { s.pluginFolders.push_back (std::move (v)); });
-    readBool ("consoleView", s.consoleView);
+    if (bool consoleView = false; readBool ("consoleView", consoleView), consoleView) // réglages d'avant le studio
+        s.mode = MainMode::console;
+    if (const auto it = root.find ("view"); it != root.end() && it->is_string())
+        for (size_t i = 0; i < kModes.size(); ++i)
+            if (it->get<std::string>() == kModes[i])
+                s.mode = (MainMode) i;
+    if (const auto it = root.find ("studioProject"); it != root.end() && it->is_string())
+        s.studioProject = it->get<std::string>();
     readBool ("rackShown", s.rackShown);
     readBool ("rackDetached", s.rackDetached);
     return s;

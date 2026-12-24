@@ -6,6 +6,7 @@
 // Le fader, le mute, le solo et les routes sont appliqués par le moteur ENTRE les deux appels.
 #pragma once
 
+#include "ConsoleGuest.h"
 #include "DspPrimitives.h"
 #include "core/rack/Rack.h"
 #include "core/util/RealtimeSwap.h"
@@ -24,6 +25,9 @@ public:
 
     ConsoleEngine();
 
+    // Avant le démarrage du moteur de routage. L'invité doit survivre à l'audio.
+    void addGuest (IConsoleGuest& guest) { guests.push_back (&guest); }
+
     // --- Thread de messages ------------------------------------------------------------------
     void setState (const ConsoleState&);          // copie les réglages vers le thread audio
     Rack& channelRack (int channel, InsertPoint); // propriété du moteur, valable à vie
@@ -36,8 +40,10 @@ public:
     void service();
 
     double sampleRate() const noexcept { return preparedRate; }
+    int blockSize() const noexcept { return lastBlock.load (std::memory_order_relaxed); }
 
-    struct Latency { int strips = 0, fx = 0, masterInsert = 0; int total() const { return strips + fx + masterInsert; } };
+    // preFader : part de `strips` due aux inserts placés avant le fader.
+    struct Latency { int strips = 0, fx = 0, masterInsert = 0, preFader = 0; int total() const { return strips + fx + masterInsert; } };
     Latency latency() const noexcept;
 
     float readChannelPeak (int channel) noexcept { return channelMeters[(size_t) channel].read(); }
@@ -83,6 +89,7 @@ private:
     void prepare (double rate, int maxBlock);
     void processChannel (size_t index, const ChannelParams&, const StripBlock&, bool usbAvailable, int maxPre, int maxPost) noexcept;
     void updateEq (Channel&, const ChannelParams&, int numSamples, bool force) noexcept;
+    void welcomeGuests (const StripBlock&) noexcept;
 
     TripleBuffer<Params> params;
     Params active {}; // thread audio
@@ -113,7 +120,11 @@ private:
     double preparedRate = 0.0;
     int preparedBlock = 0;
     bool stripsDone = false; // processStrips() a bien précédé processBuses() dans ce bloc
+    std::vector<IConsoleGuest*> guests;
+    std::vector<float> guestScratch;
+    bool cueWanted = false; // PFL d'une voie, ou écoute demandée par un invité
     double blockSeconds = 0.0;
     std::atomic<float> load { 0.0f };
+    std::atomic<int> lastBlock { 0 };
 };
 } // namespace c1202

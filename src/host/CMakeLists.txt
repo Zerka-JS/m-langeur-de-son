@@ -1,6 +1,7 @@
 # Modules JUCE et hébergement VST, compilés une seule fois pour l'application et pour les tests.
 # Le motif « bibliothèque statique + propriétés en INTERFACE » est celui de la documentation CMake de JUCE.
 add_library(console1202_host STATIC
+    AudioFiles.cpp
     HostedPlugin.cpp
     PluginCatalog.cpp
     PluginHost.cpp
@@ -10,6 +11,7 @@ add_library(console1202_host STATIC
 target_link_libraries(console1202_host
     PUBLIC console1202_core
     PRIVATE
+        juce::juce_audio_formats
         juce::juce_audio_processors
         juce::juce_gui_basics
         juce::juce_recommended_config_flags)
