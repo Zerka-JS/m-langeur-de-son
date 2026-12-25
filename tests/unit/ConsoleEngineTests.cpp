@@ -355,6 +355,51 @@ TEST_CASE ("changement de fréquence ou de taille de bloc : préparation puis re
     CHECK (h.engine.sampleRate() == 96000.0);
 }
 
+TEST_CASE ("les bus ne sont traités que si leurs strips l'ont été, sans préparation entre les deux")
+{
+    EngineHarness h;
+    auto effect = std::make_shared<FakeEffect> (0.5f);
+    h.engine.masterRack().setEntries ({ test::entry (effect) });
+    h.engine.setState (neutral());
+
+    std::array<std::array<std::vector<float>, 2>, 8> data;
+    StripBlock sb;
+    BusBlock bb;
+    sb.numSamples = bb.numSamples = EngineHarness::kBlock;
+    for (size_t s = 0; s < 8; ++s)
+        for (size_t side = 0; side < 2; ++side)
+        {
+            data[s][side].assign ((size_t) EngineHarness::kBlock, 0.0f);
+            sb.channels[s][side] = bb.channels[s][side] = data[s][side].data();
+        }
+    const auto strips = [&] (double rate) { sb.sampleRate = rate; h.engine.processStrips (sb); };
+    const auto busesProcessed = [&] (double rate)
+    {
+        const int before = effect->calls;
+        bb.sampleRate = rate;
+        h.engine.processBuses (bb);
+        return effect->calls > before;
+    };
+
+    strips (test::kRate);
+    CHECK (busesProcessed (test::kRate));
+    CHECK_FALSE (busesProcessed (test::kRate)); // strips déjà consommés
+
+    // La fréquence change entre les deux appels : ces strips-là sont perdus.
+    strips (test::kRate);
+    CHECK_FALSE (busesProcessed (96000.0));
+    CHECK_FALSE (busesProcessed (test::kRate));
+
+    // Une préparation a lieu entre les deux appels.
+    strips (96000.0);
+    strips (test::kRate);
+    h.engine.service();
+    REQUIRE (h.engine.sampleRate() == 96000.0);
+    CHECK_FALSE (busesProcessed (96000.0));
+    strips (96000.0);
+    CHECK (busesProcessed (96000.0));
+}
+
 TEST_CASE ("réglages et service pendant que l'audio tourne")
 {
     EngineHarness h;

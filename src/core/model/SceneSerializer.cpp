@@ -247,12 +247,12 @@ LoadResult fromJson (std::string_view text)
     if (root.is_discarded())
         return { {}, "Le fichier n'est pas un document JSON valide." };
     if (! root.is_object())
-        return { {}, "Le fichier n'est pas une scène Console 1202." };
+        return { {}, "Le fichier n'est pas une scène Mixeur 2027." };
 
     std::string format;
     read (root, "format", format);
     if (format != kFormatName)
-        return { {}, "Le fichier n'est pas une scène Console 1202." };
+        return { {}, "Le fichier n'est pas une scène Mixeur 2027." };
 
     const auto version = root.find ("version");
     if (version == root.end() || ! version->is_number_integer())

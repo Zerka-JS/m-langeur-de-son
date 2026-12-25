@@ -1,12 +1,12 @@
 [Desktop Entry]
 Type=Application
-Name=Console 1202
+Name=Mixeur 2027
 GenericName=Table de mixage
 Comment=Mixeur virtuel, effets VST3, studio et platines DJ
-Exec=Console1202
-Icon=audio-card
+Exec=Mixeur2027
+Icon=mixeur2027
 Terminal=false
 Categories=AudioVideo;Audio;Mixer;
 Keywords=mixeur;mixage;micro;casque;VST;DJ;studio;
 StartupNotify=false
-StartupWMClass=Console 1202
+StartupWMClass=Mixeur 2027

@@ -1,5 +1,7 @@
 #include "Theme.h"
 
+#include <Assets.h>
+
 namespace c1202::ui
 {
 Theme::Theme()
@@ -132,5 +134,22 @@ void Theme::drawButtonText (juce::Graphics& g, juce::TextButton& button, bool, b
     g.setFont (getTextButtonFont (button, button.getHeight()));
     g.setColour (button.findColour (button.getToggleState() ? juce::TextButton::textColourOnId : juce::TextButton::textColourOffId).withMultipliedAlpha (button.isEnabled() ? 1.0f : 0.4f));
     g.drawFittedText (button.getButtonText(), button.getLocalBounds().reduced (3, 1), juce::Justification::centred, 1, 0.8f);
+}
+
+// --- Marque ----------------------------------------------------------------------------------
+Brand::Brand() : logo (juce::Drawable::createFromImageData (assets::logo_svg, assets::logo_svgSize)) {}
+
+void Brand::draw (juce::Graphics& g, juce::Rectangle<int> area) const
+{
+    const auto text = area.removeFromBottom (area.getHeight() / 4).toFloat();
+    logo->drawWithin (g, area.toFloat(), juce::RectanglePlacement::centred, 1.0f);
+
+    juce::AttributedString name;
+    const auto bold = font (std::min (17.0f, text.getHeight() * 0.85f), true);
+    name.append ("MIXEUR ", bold, colour::silkscreen);
+    name.append ("2027", bold, colour::accent);
+    name.setJustification (juce::Justification::centred);
+    name.setWordWrap (juce::AttributedString::none);
+    name.draw (g, text);
 }
 } // namespace c1202::ui

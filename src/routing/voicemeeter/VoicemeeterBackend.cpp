@@ -528,7 +528,7 @@ void VoicemeeterBackend::disconnect (RouterState state, std::string message)
 
 void VoicemeeterBackend::startAudio()
 {
-    char client[64] = "Console 1202";
+    char client[64] = "Mixeur 2027";
     const auto mode = vmr::modeInputInsert | vmr::modeOutputInsert;
     const auto result = api->audioCallbackRegister (mode, &VoicemeeterBackend::audioCallback, this, client);
     callbackRegistered = result == 0;

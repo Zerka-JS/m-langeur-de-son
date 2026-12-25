@@ -110,6 +110,7 @@ private:
     SendBar auxSend, phones;
     LedButton phantom, bypassAll, mute;
     Led power { "POWER", colour::ledGreen };
+    juce::SharedResourcePointer<Brand> brand;
     juce::Rectangle<int> badge;
 };
 

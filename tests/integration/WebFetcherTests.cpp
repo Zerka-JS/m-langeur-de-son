@@ -109,7 +109,7 @@ TEST_CASE ("téléchargement : adresse intacte, erreurs et limites")
 // Demande Internet : lancé à part, avec « --no-skip --test-case=*AutoEq* ».
 TEST_CASE ("base AutoEq réelle : la liste, puis un profil de chaque sorte" * doctest::skip())
 {
-    const auto folder = juce::File::createTempFile ("console1202-autoeq");
+    const auto folder = juce::File::createTempFile ("mixeur2027-autoeq");
     HeadphoneLibrary library (createWebFetcher(), folder.getChildFile ("INDEX.md").getFullPathName().toStdString());
     const auto wait = [] (auto&& done) { for (int i = 0; i < 3000 && ! done(); ++i) juce::Thread::sleep (10); };
     library.load();

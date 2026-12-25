@@ -14,7 +14,7 @@ chaque envoi.
 | `unit.mix` | matrice, gains, mute, solo du moteur Linux | ✓ | ✓ |
 | `unit.engine` | gain, PAD, PAN, AUX pré/post, insert post-fader, insert USB, retours FX et leurs sorties, PFL, LINE/USB, changement de fréquence | ✓ | ✓ |
 | `unit.voicemeeter` | connexion, Banana et Potato, synchronisation, inserts audio, voies internes, délais et tampons, cartes et pilotes, reconnexion — avec un **faux Voicemeeter** | ✓ | ✓ |
-| `unit.controller` | qui fait foi à la connexion, platine jouée à travers un faux Banana jusqu'à A1, retour de la voix et retard au minimum, scènes hors ligne, racks, effet déplacé d'une colonne à l'autre, plugins absents | ✓ | ✓ |
+| `unit.controller` | qui fait foi à la connexion, platine jouée à travers un faux Banana jusqu'à A1, retour de la voix et retard au minimum, scènes hors ligne, racks, effet déplacé d'une colonne à l'autre, plugins absents, puis chargés en fin d'analyse | ✓ | ✓ |
 | `unit.media` | lecture à vitesse variable, tempo détecté à 0,03 % près, WAV écrits et relus, fichier interrompu | ✓ | ✓ |
 | `unit.dj` | calage de la synchro, boucles, repères, CUE, scratch, égaliseur, crossfader, casque, enregistrement | ✓ | ✓ |
 | `unit.studio` | édition et annulation, fichiers de projet, lecture exacte, fondus, automation, prises recalées, export | ✓ | ✓ |
@@ -30,13 +30,13 @@ l'ouverture de la fenêtre (`.github/workflows/guide.yml`).
 La vraie base AutoEq demande Internet : la CI l'essaie à part, sans bloquer.
 
 ```bash
-./build/tests/console1202_host_tests --no-skip "--test-case=*AutoEq*"
+./build/tests/mixeur2027_host_tests --no-skip "--test-case=*AutoEq*"
 ```
 
 Recherche d'erreurs mémoire et d'accès concurrents (Linux) :
 
 ```bash
-cmake -S . -B build-tsan -G Ninja -DCONSOLE1202_BUILD_APP=OFF -DCMAKE_BUILD_TYPE=RelWithDebInfo \
+cmake -S . -B build-tsan -G Ninja -DMIXEUR2027_BUILD_APP=OFF -DCMAKE_BUILD_TYPE=RelWithDebInfo \
       -DCMAKE_CXX_FLAGS="-fsanitize=thread" -DCMAKE_EXE_LINKER_FLAGS="-fsanitize=thread"
 cmake --build build-tsan && ctest --test-dir build-tsan --output-on-failure
 # même chose avec -fsanitize=address,undefined
@@ -74,12 +74,12 @@ faux Voicemeeter.
 | # | Action | Résultat attendu |
 |---|---|---|
 | L1 | Ubuntu, Fedora et Arch, sessions X11 et Wayland | la console s'ouvre, le son passe |
-| L2 | Réglages du son du système | trois sorties et trois micros « Console 1202 » |
-| L3 | Choisir « Console 1202 - Sortie B1 » comme micro dans Discord ou OBS | le mixage y arrive |
+| L2 | Réglages du son du système | trois sorties et trois micros « Mixeur 2027 » |
+| L3 | Choisir « Mixeur 2027 - Sortie B1 » comme micro dans Discord ou OBS | le mixage y arrive |
 | L4 | `systemctl --user restart pipewire` pendant la lecture | reconnexion seule |
 | L5 | Brancher et débrancher une carte USB affectée à A1 | la liaison revient avec elle |
 | L6 | `PIPEWIRE_LATENCY=128/48000` | bloc de 128 affiché ; peu ou pas de décrochages |
-| L7 | Quitter | plus aucun périphérique « Console 1202 » |
+| L7 | Quitter | plus aucun périphérique « Mixeur 2027 » |
 | L8 | JACK seul, sans PipeWire | connexion, et avertissement sur les entrées virtuelles |
 
 ## 4. Plugins
@@ -96,6 +96,7 @@ faux Voicemeeter.
 | P5 | Plugin à forte latence sur une seule voie, même source sur deux voies | aucun effet de peigne |
 | P6 | Tuer l'application pendant l'utilisation, relancer | la session revient sans plugins et propose de les recharger |
 | P7 | Glisser un plugin d'une colonne à l'autre, fenêtre ouverte, pendant la lecture ; puis avec Ctrl | il suit avec ses réglages ; la copie est indépendante ; pas de coupure |
+| P8 | Supprimer `plugins.xml` du dossier de réglages, relancer avec une session contenant un plugin | rouge pendant l'analyse, puis vert sans intervention |
 
 ## 5. Studio et platines, avec une vraie carte son
 

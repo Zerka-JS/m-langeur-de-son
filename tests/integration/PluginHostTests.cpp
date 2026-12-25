@@ -26,7 +26,7 @@ bool pumpUntil (const std::function<bool()>& condition, int timeoutMs = 20000)
 
 struct Fixture
 {
-    juce::File root = juce::File::createTempFile ("console1202-host");
+    juce::File root = juce::File::createTempFile ("mixeur2027-host");
     juce::File plugins = root.getChildFile ("plugins"), data = root.getChildFile ("data");
 
     Fixture() { plugins.createDirectory(); }
@@ -225,6 +225,35 @@ TEST_CASE ("dans la console complète : le plugin traite le master et son état 
     CHECK (console.slots (master)[0].problem.empty());
     CHECK_FALSE (console.captureScene().master.insert.slots[0].pluginState.empty());
     console.stop();
+}
+
+TEST_CASE ("scène ouverte avant l'analyse : le plugin arrive ensuite, sauf si la protection après plantage est active")
+{
+    Fixture f;
+    f.install (C1202_TEST_PLUGIN);
+    SlotState slot;
+    slot.kind = SlotState::Kind::plugin;
+    slot.plugin.format = "VST3";
+    slot.plugin.name = "Console Test";
+    slot.plugin.manufacturer = "Mixeur 2027";
+    auto scene = ConsoleState::makeDefault();
+    scene.master.insert.slots = { slot };
+
+    PluginHost host (f.data);
+    SimulatedBackend backend;
+    ConsoleController console (backend, host);
+    constexpr RackId master { RackId::Kind::master, 0 };
+    host.setLoadingEnabled (false);
+    console.loadScene (scene, true);
+    f.scan (host);
+    REQUIRE (Fixture::testPlugin (host) != nullptr);
+    console.loadMissingPlugins();
+    CHECK (console.slots (master)[0].effect == nullptr);
+
+    host.setLoadingEnabled (true);
+    console.loadMissingPlugins();
+    CHECK (console.slots (master)[0].effect != nullptr);
+    CHECK (console.slots (master)[0].problem.empty());
 }
 
 int main (int argc, char** argv)

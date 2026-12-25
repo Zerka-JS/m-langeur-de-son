@@ -3,7 +3,7 @@ name: Installation Linux du guide
 # Les lignes de docs/GUIDE.md, exécutées telles quelles sur chaque distribution neuve, puis l'application ouverte.
 on:
   push:
-    paths: [docs/GUIDE.md, packaging/**, cmake/**, src/**, CMakeLists.txt, .github/workflows/guide.yml]
+    paths: [docs/GUIDE.md, packaging/**, assets/**, cmake/**, src/**, CMakeLists.txt, .github/workflows/guide.yml]
   workflow_dispatch:
 
 permissions:
@@ -42,15 +42,16 @@ jobs:
           print ('git config --global --add safe.directory "*"')
           print ('git config --global url."file:///depot".insteadOf https://github.com/Zerka-JS/m-langeur-de-son.git')
           print (blocs[sys.argv[2]])
-          print ('if ldd "$(command -v Console1202)" | grep "not found"; then exit 1; fi')
-          print ('test -f /usr/local/share/applications/console1202.desktop')
-          print ('code=0; timeout 15 Console1202 --demo || code=$?; test $code = 124 # toujours ouverte au bout de 15 s')
+          print ('if ldd "$(command -v Mixeur2027)" | grep "not found"; then exit 1; fi')
+          print ('test -f /usr/local/share/applications/mixeur2027.desktop')
+          print ('test -f /usr/local/share/icons/hicolor/scalable/apps/mixeur2027.svg')
+          print ('code=0; timeout 15 Mixeur2027 --demo || code=$?; test $code = 124 # toujours ouverte au bout de 15 s')
           EOF
           cat essai.sh
       - name: Installation et ouverture
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends xvfb x11-utils
           Xvfb :99 -ac -noreset -screen 0 1700x1000x24 > /dev/null 2>&1 &
-          (until xwininfo -display :99 -root -tree 2>/dev/null | grep '"Console 1202"' > fenetre.txt; do sleep 1; done) &
+          (until xwininfo -display :99 -root -tree 2>/dev/null | grep '"Mixeur 2027"' > fenetre.txt; do sleep 1; done) &
           docker run --rm -v "$PWD:/depot:ro" -v /tmp/.X11-unix:/tmp/.X11-unix -e DISPLAY=:99 ${{ matrix.image }} bash /depot/essai.sh
           cat fenetre.txt && test -s fenetre.txt

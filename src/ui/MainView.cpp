@@ -33,7 +33,7 @@ class MainView::RackWindow final
 {
 public:
     RackWindow (RackView& rack, std::function<void()> closed, std::function<bool (const juce::KeyPress&)> onKey)
-        : window (utf8 ("Rack d'effets — Console 1202"), std::move (closed))
+        : window (utf8 ("Rack d'effets — Mixeur 2027"), std::move (closed))
     {
         window.onKey = std::move (onKey);
         window.setContentNonOwned (&rack, false);
@@ -486,7 +486,7 @@ void MainView::openSettings()
     {
         auto panel = std::make_unique<SettingsPanel> (console, host, settings);
         panel->onChange = [this] { if (onSettingsChanged) onSettingsChanged(); };
-        settingsWindow = std::make_unique<ToolWindow> (utf8 ("Réglages — Console 1202"), [safe = SafePointer (this)] { if (safe != nullptr) safe->settingsWindow.reset(); });
+        settingsWindow = std::make_unique<ToolWindow> (utf8 ("Réglages — Mixeur 2027"), [safe = SafePointer (this)] { if (safe != nullptr) safe->settingsWindow.reset(); });
         settingsWindow->setContentOwned (panel.release(), true);
         settingsWindow->centreWithSize (settingsWindow->getWidth(), settingsWindow->getHeight());
     }
@@ -498,7 +498,7 @@ void MainView::openTiming()
 {
     if (timingWindow == nullptr)
     {
-        timingWindow = std::make_unique<ToolWindow> (utf8 ("Retour de la voix et délais — Console 1202"), [safe = SafePointer (this)] { if (safe != nullptr) safe->timingWindow.reset(); });
+        timingWindow = std::make_unique<ToolWindow> (utf8 ("Retour de la voix et délais — Mixeur 2027"), [safe = SafePointer (this)] { if (safe != nullptr) safe->timingWindow.reset(); });
         timingWindow->setContentOwned (new LatencyPanel (console, [this]
                                        {
                                            settings.devices = console.backend().deviceAssignments(); // un choix enregistré garde son nouveau pilote
@@ -515,7 +515,7 @@ void MainView::openEq (int bus)
 {
     if (eqWindow == nullptr)
     {
-        eqWindow = std::make_unique<ToolWindow> (utf8 ("Correction du casque — Console 1202"), [safe = SafePointer (this)] { if (safe != nullptr) safe->eqWindow.reset(); });
+        eqWindow = std::make_unique<ToolWindow> (utf8 ("Correction du casque — Mixeur 2027"), [safe = SafePointer (this)] { if (safe != nullptr) safe->eqWindow.reset(); });
         eqWindow->setContentOwned (new EqPanel (console, settings, headphones, [this] (int b, AppSettings::OutputEq eq) { setOutputEq (b, std::move (eq)); }), true);
         eqWindow->centreWithSize (eqWindow->getWidth(), eqWindow->getHeight());
     }

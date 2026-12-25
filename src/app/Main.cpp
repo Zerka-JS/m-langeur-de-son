@@ -9,21 +9,39 @@
 #include "routing/voicemeeter/VoicemeeterLayout.h"
 #include "ui/MainView.h"
 
+#include <Assets.h>
+
 #include <csignal>
 
 namespace c1202
 {
 namespace
 {
+// L'application s'est appelée « Console 1202 ». Au premier lancement sous son nom actuel, elle copie ses
+// anciens réglages, sans toucher aux originaux. Une copie interrompue ne laisse pas de dossier à moitié rempli.
 juce::File dataFolder (bool demo)
 {
-    return juce::File::getSpecialLocation (juce::File::userApplicationDataDirectory).getChildFile (demo ? "Console1202-demo" : "Console1202");
+    const auto root   = juce::File::getSpecialLocation (juce::File::userApplicationDataDirectory);
+    const auto folder = root.getChildFile (demo ? "Mixeur2027-demo" : "Mixeur2027");
+    if (const auto previous = root.getChildFile ("Console1202"); ! demo && ! folder.exists() && previous.isDirectory())
+    {
+        const auto copy = root.getChildFile ("Mixeur2027-copie");
+        copy.deleteRecursively();
+        if (previous.copyDirectoryTo (copy))
+            copy.moveFileTo (folder);
+    }
+    return folder;
 }
 
-// Prises du studio et sets des platines : avec la musique de l'utilisateur, faciles à retrouver.
+// Prises du studio et sets des platines : avec la musique de l'utilisateur, faciles à retrouver. Un dossier
+// créé sous l'ancien nom sert toujours : les projets y désignent leurs prises.
 juce::File recordingsFolder (const juce::File& data, bool demo)
 {
-    return demo ? data.getChildFile ("Enregistrements") : juce::File::getSpecialLocation (juce::File::userMusicDirectory).getChildFile ("Console 1202");
+    if (demo)
+        return data.getChildFile ("Enregistrements");
+    const auto music = juce::File::getSpecialLocation (juce::File::userMusicDirectory);
+    const auto folder = music.getChildFile ("Mixeur 2027"), previous = music.getChildFile ("Console 1202");
+    return ! folder.exists() && previous.isDirectory() ? previous : folder;
 }
 
 // Textes du sélecteur de fichiers de JUCE, utilisé sous Linux quand ni zenity ni kdialog n'est installé.
@@ -57,8 +75,8 @@ volatile std::sig_atomic_t stopRequested = 0;
 class Application final : public juce::JUCEApplication, private juce::Timer
 {
 public:
-    const juce::String getApplicationName() override { return "Console 1202"; }
-    const juce::String getApplicationVersion() override { return CONSOLE1202_VERSION; }
+    const juce::String getApplicationName() override { return "Mixeur 2027"; }
+    const juce::String getApplicationVersion() override { return MIXEUR2027_VERSION; }
 
     // Une seule console à la fois : deux instances se disputeraient les inserts et les périphériques
     // virtuels. L'analyse de plugins et la démonstration ne sont pas concernées.
@@ -121,6 +139,14 @@ public:
         juce::StringArray folders;
         for (const auto& f : settings.pluginFolders)
             folders.add (juce::String::fromUTF8 (f.c_str()));
+        // La session est chargée avant l'analyse : au premier lancement, le catalogue était encore vide.
+        // Sans fichier analysé (total nul), il n'a rien de nouveau à proposer. Après un arrêt brutal,
+        // PluginHost refuse tout chargement tant que l'utilisateur n'a pas donné son accord.
+        host->scanner().onProgress = [this]
+        {
+            if (const auto progress = host->scanner().progress(); ! progress.running && progress.total > 0)
+                controller->loadMissingPlugins();
+        };
         host->scanner().scan (folders);
         if (crashed)
             offerPluginsAfterCrash();
@@ -134,6 +160,7 @@ public:
         stopTimer();
         if (controller == nullptr) // processus d'analyse
             return;
+        host->scanner().onProgress = nullptr; // l'analyse peut se terminer pendant la fermeture
         saveSession();
         saveSettings();
         controller->stop();
@@ -161,7 +188,7 @@ private:
     {
     public:
         explicit Window (juce::Component& content)
-            : juce::DocumentWindow ("Console 1202", ui::colour::chassis, juce::DocumentWindow::allButtons)
+            : juce::DocumentWindow ("Mixeur 2027", ui::colour::chassis, juce::DocumentWindow::allButtons)
         {
             setUsingNativeTitleBar (true);
             setContentNonOwned (&content, true);
@@ -174,6 +201,8 @@ private:
                 area = area.withSize (std::min (getWidth(), (int) display->userBounds.getWidth()), std::min (getHeight(), (int) display->userBounds.getHeight() - 30));
             centreWithSize (area.getWidth(), area.getHeight());
             setVisible (true);
+            if (auto* peer = getPeer()) // Linux ; sous Windows, l'icône vient du .exe
+                peer->setIcon (juce::ImageFileFormat::loadFrom (assets::logo512_png, assets::logo512_pngSize));
         }
         void closeButtonPressed() override { juce::JUCEApplication::getInstance()->systemRequestedQuit(); }
         // Quand aucune commande n'a le focus, JUCE envoie les touches à la fenêtre.
