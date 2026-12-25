@@ -24,6 +24,9 @@ chaque envoi.
 
 Les tests PipeWire et JACK lancent leur propre serveur, isolé : votre session audio n'est pas touchée.
 
+L'installation Linux du [guide](GUIDE.md) est essayée ligne par ligne sur Ubuntu, Debian, Fedora, Arch et openSUSE neufs, jusqu'à
+l'ouverture de la fenêtre (`.github/workflows/guide.yml`).
+
 La vraie base AutoEq demande Internet : la CI l'essaie à part, sans bloquer.
 
 ```bash

@@ -59,24 +59,44 @@ correction d'Equalizer APO ou de REW, s'importe aussi. Les enregistrements et le
 
 Les seules commandes de la console d'origine.
 
-## Démarrer
+## Installer
+
+**[Le guide complet](docs/GUIDE.md)** : installation, premier lancement, recettes (Discord, OBS, DJ, studio) et dépannage.
+
+### Linux
+
+Ubuntu 24.04 et suivantes, Mint 22, Debian 12 et 13 ; [Fedora, Arch et openSUSE sont dans le guide](docs/GUIDE.md#installer-sous-linux).
 
 ```bash
-cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release      # Windows : -A x64 à la place de -G Ninja
-cmake --build build --config Release
+sudo apt update
+sudo apt install -y build-essential cmake ninja-build pkg-config git \
+  libpipewire-0.3-dev libasound2-dev libjack-jackd2-dev \
+  libfreetype-dev libfontconfig1-dev libx11-dev libxcomposite-dev libxcursor-dev \
+  libxext-dev libxinerama-dev libxrandr-dev libxrender-dev libxi-dev libcurl4-openssl-dev
+
+git clone https://github.com/Zerka-JS/m-langeur-de-son.git
+cd m-langeur-de-son
+cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCONSOLE1202_BUILD_TESTS=OFF
+cmake --build build
+sudo cmake --install build --component console1202
+
+Console1202
 ```
 
-Paquets à installer, options et dépannage : [docs/BUILD.md](docs/BUILD.md). Pour découvrir
-l'interface sans moteur audio : `Console1202 --demo`.
+### Windows
+
+Installez [Voicemeeter Banana](https://vb-audio.com/Voicemeeter/banana.htm), redémarrez, puis lancez `Console1202.exe` :
+[où le télécharger](docs/GUIDE.md#installer-sous-windows).
 
 ## Documentation
 
 | | |
 |---|---|
+| [**GUIDE.md**](docs/GUIDE.md) | **installer et utiliser la console, de A à Z** |
 | [ARCHITECTURE.md](docs/ARCHITECTURE.md) | trajet du signal, threads, moteurs de routage, arborescence, scènes |
 | [COMPROMIS.md](docs/COMPROMIS.md) | licences JUCE et VST2, X11 et Wayland, latence, écarts avec la console |
 | [UI_SPEC.md](docs/UI_SPEC.md) | composants et gestes |
-| [BUILD.md](docs/BUILD.md) | compilation sous Windows et Linux |
+| [BUILD.md](docs/BUILD.md) | compilation, options, dépannage de développement |
 | [TEST_PLAN.md](docs/TEST_PLAN.md) | tests automatiques et vérifications à faire sur de vraies machines |
 
 ## État

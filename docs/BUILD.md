@@ -29,32 +29,9 @@ Voicemeeter est chargée au lancement.
 
 ## Linux
 
-**Prérequis** : GCC 12 ou Clang 16 au minimum, CMake 3.24, Ninja, pkg-config.
-
-Debian, Ubuntu (24.04 et suivants) :
-
-```bash
-sudo apt install build-essential cmake ninja-build pkg-config git \
-  libpipewire-0.3-dev libasound2-dev libjack-jackd2-dev \
-  libfreetype-dev libfontconfig1-dev libx11-dev libxcomposite-dev libxcursor-dev \
-  libxext-dev libxinerama-dev libxrandr-dev libxrender-dev libxi-dev libcurl4-openssl-dev
-```
-
-Fedora :
-
-```bash
-sudo dnf install gcc-c++ cmake ninja-build pkgconf git \
-  pipewire-devel alsa-lib-devel pipewire-jack-audio-connection-kit-devel \
-  freetype-devel fontconfig-devel libX11-devel libXcomposite-devel libXcursor-devel \
-  libXext-devel libXinerama-devel libXrandr-devel libXrender-devel libXi-devel libcurl-devel
-```
-
-Arch :
-
-```bash
-sudo pacman -S base-devel cmake ninja git pipewire pipewire-jack alsa-lib \
-  freetype2 fontconfig libx11 libxcomposite libxcursor libxext libxinerama libxrandr libxrender libxi curl
-```
+**Prérequis** : GCC 12 ou Clang 16 au minimum, CMake 3.24, Ninja, pkg-config. Les paquets de chaque distribution
+sont dans le [guide](GUIDE.md#1-les-paquets-selon-votre-distribution). `.github/workflows/guide.yml` les essaie, avec le
+reste de l'installation, sur des images neuves.
 
 **Compilation**
 
