@@ -59,7 +59,7 @@ sudo zypper --non-interactive install gcc-c++ cmake ninja pkgconf-pkg-config git
   libXcursor-devel libXext-devel libXinerama-devel libXrandr-devel libXrender-devel libXi-devel
 ```
 
-Ubuntu 22.04 et Linux Mint 21 sont trop anciens : leur compilateur et leur CMake ne suffisent pas.
+Ubuntu 22.04 et Linux Mint 21 sont trop anciens, même pour le [programme tout prêt](#sans-compiler).
 
 ### 2. L'application
 
@@ -309,6 +309,8 @@ GATED REV, FLANGER+REV, VOCAL ECHO.
 |---|---|
 | `~/.vst3`, `/usr/lib/vst3`, `/usr/local/lib/vst3` | `C:\Program Files\Common Files\VST3` |
 
+Sur Fedora et openSUSE, `lib64` remplace `lib` dès que `/usr/lib64/vst3` existe. Dans le doute, `~/.vst3` marche partout.
+
 Pour un autre dossier : *Réglages > Périphériques et plugins... > Ajouter un dossier...*, puis **Analyser les plugins**. Un plugin qui plante pendant
 l'analyse est mis de côté avec la raison, sans faire tomber la console.
 
@@ -512,7 +514,7 @@ Après un arrêt brutal, vos réglages reviennent sans les plugins, au cas où l
 | La fenêtre ne s'ouvre pas, sous Wayland | installez XWayland : `xwayland`, `xorg-x11-server-Xwayland` ou `xorg-xwayland` selon la distribution |
 | La recherche de casques est indisponible | installez le paquet de développement de curl de l'étape 1, supprimez le dossier `build`, recompilez |
 | Compilation arrêtée par « Killed » | la mémoire manque : `cmake --build build -j2` |
-| Compilation refusée, « CMake 3.24 or higher is required » | distribution trop ancienne : voyez [sans compiler](#sans-compiler) ou mettez-la à jour |
+| Compilation refusée, « CMake 3.24 or higher is required » | distribution trop ancienne : mettez-la à jour ; le programme tout prêt n'y marche pas non plus |
 | `git pull` puis une erreur étrange | supprimez le dossier `build` et reprenez l'étape 2 à partir de `cmake -S` |
 
 ### Rien n'y fait
