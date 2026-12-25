@@ -312,6 +312,27 @@ ConsoleState ConsoleController::captureScene()
     return scene;
 }
 
+void ConsoleController::loadMissingPlugins()
+{
+    for (const auto id : allRacks())
+    {
+        auto& states    = editableRack (id).slots;
+        auto& instances = live (id);
+        bool loaded = false;
+        for (size_t i = 0; i < instances.size(); ++i)
+        {
+            if (instances[i].effect != nullptr)
+                continue;
+            auto instance = instantiate (states[i]);
+            instance.id   = instances[i].id; // c'est toujours le même slot
+            loaded        = loaded || instance.effect != nullptr;
+            instances[i]  = std::move (instance);
+        }
+        if (loaded)
+            publishRack (id);
+    }
+}
+
 // --- Racks ----------------------------------------------------------------------------------
 RackState& ConsoleController::editableRack (RackId id)
 {

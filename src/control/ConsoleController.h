@@ -58,6 +58,10 @@ public:
     void loadScene (ConsoleState scene, bool isSessionRestore = false);
     ConsoleState captureScene(); // état courant, avec celui des plugins
 
+    // Nouvel essai pour les seuls plugins qui n'ont pas pu être chargés, par exemple parce que la scène
+    // a été ouverte avant la fin de l'analyse. Les effets en service ne sont ni coupés ni recréés.
+    void loadMissingPlugins();
+
     // --- Urgence ----------------------------------------------------------------------------
     // Coupe les huit bus d'un geste : plus rien ne sort. Rend ensuite à chacun son réglage d'avant ; une
     // scène enregistrée entre-temps garde ces réglages-là.

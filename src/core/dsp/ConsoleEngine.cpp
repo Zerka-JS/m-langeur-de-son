@@ -214,12 +214,17 @@ void ConsoleEngine::prepare (double rate, int maxBlock)
 bool ConsoleEngine::enter (double rate, int numSamples) noexcept
 {
     insideAudio.store (true, std::memory_order_seq_cst);
-    if (ready.load (std::memory_order_seq_cst) && rate == preparedRate && numSamples <= preparedBlock)
-        return true;
+    // Tant que ready est faux, prepare() est peut-être en cours : tout ce qui n'est pas atomique lui
+    // appartient, y compris stripsDone, qu'il remet lui-même à false.
+    if (ready.load (std::memory_order_seq_cst))
+    {
+        if (rate == preparedRate && numSamples <= preparedBlock)
+            return true;
+        stripsDone = false;
+    }
 
     wantedBlock.store (numSamples);
     wantedRate.store (rate);
-    stripsDone = false;
     leave();
     return false;
 }

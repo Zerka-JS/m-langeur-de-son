@@ -57,6 +57,11 @@ jobs:
         run: |
           curl.exe -sSI https://raw.githubusercontent.com/jaakkopasanen/AutoEq/master/results/INDEX.md | Select-Object -First 1
           build/tests/Release/mixeur2027_host_tests.exe --no-skip "--test-case=*AutoEq*"
+      - name: Le programme s'ouvre sans les composants Visual C++
+        run: |
+          $exe = 'build/src/app/Mixeur2027_artefacts/Release/Mixeur2027.exe'
+          if (-not (Select-String -Path $exe -Pattern 'KERNEL32.dll' -SimpleMatch -Quiet)) { throw 'la recherche ne lit pas les dépendances' }
+          if (Select-String -Path $exe -Pattern 'VCRUNTIME140', 'MSVCP140' -SimpleMatch -Quiet) { throw 'dépend de Visual C++' }
       - uses: actions/upload-artifact@v4
         with:
           name: mixeur2027-windows-x64

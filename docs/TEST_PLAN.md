@@ -14,7 +14,7 @@ chaque envoi.
 | `unit.mix` | matrice, gains, mute, solo du moteur Linux | ✓ | ✓ |
 | `unit.engine` | gain, PAD, PAN, AUX pré/post, insert post-fader, insert USB, retours FX et leurs sorties, PFL, LINE/USB, changement de fréquence | ✓ | ✓ |
 | `unit.voicemeeter` | connexion, Banana et Potato, synchronisation, inserts audio, voies internes, délais et tampons, cartes et pilotes, reconnexion — avec un **faux Voicemeeter** | ✓ | ✓ |
-| `unit.controller` | qui fait foi à la connexion, platine jouée à travers un faux Banana jusqu'à A1, retour de la voix et retard au minimum, scènes hors ligne, racks, effet déplacé d'une colonne à l'autre, plugins absents | ✓ | ✓ |
+| `unit.controller` | qui fait foi à la connexion, platine jouée à travers un faux Banana jusqu'à A1, retour de la voix et retard au minimum, scènes hors ligne, racks, effet déplacé d'une colonne à l'autre, plugins absents, puis chargés en fin d'analyse | ✓ | ✓ |
 | `unit.media` | lecture à vitesse variable, tempo détecté à 0,03 % près, WAV écrits et relus, fichier interrompu | ✓ | ✓ |
 | `unit.dj` | calage de la synchro, boucles, repères, CUE, scratch, égaliseur, crossfader, casque, enregistrement | ✓ | ✓ |
 | `unit.studio` | édition et annulation, fichiers de projet, lecture exacte, fondus, automation, prises recalées, export | ✓ | ✓ |
@@ -96,6 +96,7 @@ faux Voicemeeter.
 | P5 | Plugin à forte latence sur une seule voie, même source sur deux voies | aucun effet de peigne |
 | P6 | Tuer l'application pendant l'utilisation, relancer | la session revient sans plugins et propose de les recharger |
 | P7 | Glisser un plugin d'une colonne à l'autre, fenêtre ouverte, pendant la lecture ; puis avec Ctrl | il suit avec ses réglages ; la copie est indépendante ; pas de coupure |
+| P8 | Supprimer `plugins.xml` du dossier de réglages, relancer avec une session contenant un plugin | rouge pendant l'analyse, puis vert sans intervention |
 
 ## 5. Studio et platines, avec une vraie carte son
 

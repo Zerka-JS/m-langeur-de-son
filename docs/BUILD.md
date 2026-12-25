@@ -22,6 +22,9 @@ ctest --test-dir build -C Release --output-on-failure
 .\build\src\app\Mixeur2027_artefacts\Release\Mixeur2027.exe
 ```
 
+Le `.exe` se suffit à lui-même : on peut le copier sur un autre PC. Celui de la CI se télécharge en bas
+de la page de chaque compilation (GitHub > Actions, `mixeur2027-windows-x64`).
+
 On peut aussi ouvrir le dossier directement dans Visual Studio (« Ouvrir un dossier local »).
 
 Aucun fichier de VB-Audio n'est nécessaire pour compiler : la DLL de l'API Remote installée avec

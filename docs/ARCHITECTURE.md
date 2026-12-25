@@ -194,7 +194,9 @@ d'un étage, voies et retour USB entre eux, puis signal direct et retours d'effe
 
 1. **Analyse** : l'application se relance avec `--scan-plugin` pour chaque fichier nouveau ou modifié.
    Un plugin qui plante ou ne répond pas en 30 s est mis en liste noire, avec sa raison.
-2. **Cache** : `plugins.xml` garde les métadonnées ; un fichier inchangé n'est jamais rouvert.
+2. **Cache** : `plugins.xml` garde les métadonnées ; un fichier inchangé n'est jamais rouvert. Une scène
+   ouverte avant la fin de l'analyse reçoit ensuite les plugins qui lui manquaient, et eux seuls
+   (`ConsoleController::loadMissingPlugins`).
 3. **Chargement** : un témoin est écrit sur disque avant, effacé après. S'il est encore là au
    démarrage suivant, le plugin est bloqué.
 4. **Reprise** : après un arrêt brutal, la session revient sans ses plugins et propose de les recharger.

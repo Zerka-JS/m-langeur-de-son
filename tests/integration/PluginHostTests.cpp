@@ -227,6 +227,35 @@ TEST_CASE ("dans la console complète : le plugin traite le master et son état 
     console.stop();
 }
 
+TEST_CASE ("scène ouverte avant l'analyse : le plugin arrive ensuite, sauf si la protection après plantage est active")
+{
+    Fixture f;
+    f.install (C1202_TEST_PLUGIN);
+    SlotState slot;
+    slot.kind = SlotState::Kind::plugin;
+    slot.plugin.format = "VST3";
+    slot.plugin.name = "Console Test";
+    slot.plugin.manufacturer = "Mixeur 2027";
+    auto scene = ConsoleState::makeDefault();
+    scene.master.insert.slots = { slot };
+
+    PluginHost host (f.data);
+    SimulatedBackend backend;
+    ConsoleController console (backend, host);
+    constexpr RackId master { RackId::Kind::master, 0 };
+    host.setLoadingEnabled (false);
+    console.loadScene (scene, true);
+    f.scan (host);
+    REQUIRE (Fixture::testPlugin (host) != nullptr);
+    console.loadMissingPlugins();
+    CHECK (console.slots (master)[0].effect == nullptr);
+
+    host.setLoadingEnabled (true);
+    console.loadMissingPlugins();
+    CHECK (console.slots (master)[0].effect != nullptr);
+    CHECK (console.slots (master)[0].problem.empty());
+}
+
 int main (int argc, char** argv)
 {
     // Ce même exécutable sert d'analyseur, comme l'application.

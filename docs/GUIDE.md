@@ -172,7 +172,6 @@ Windows 10 ou 11, 64 bits.
 
 - **Vous aviez `Console1202.exe` ?** Supprimez-le et lancez le nouveau : il reprend vos réglages.
 - **« Windows a protégé votre ordinateur »** : le programme n'est pas signé. *Informations complémentaires*, puis *Exécuter quand même*.
-- **« VCRUNTIME140.dll est introuvable »** : installez les [composants Visual C++ de Microsoft](https://aka.ms/vs/17/release/vc_redist.x64.exe).
 
 **Banana ou Potato ?** Banana a trois entrées et trois sorties réelles (A1 à A3), Potato cinq de chaque. Le reste de la console est
 identique, platines et studio compris.
