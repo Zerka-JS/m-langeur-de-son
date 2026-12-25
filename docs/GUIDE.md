@@ -2,18 +2,18 @@
 
 Tout pour installer la console et s'en servir, du premier lancement au set DJ. Pas besoin de tout lire : allez à ce qui vous intéresse.
 
-**Installer** : [Linux](#installer-sous-linux) · [Windows](#installer-sous-windows)
-**Commencer** : [premier lancement](#premier-lancement) · [comprendre en deux minutes](#comprendre-en-deux-minutes) · [recettes](#recettes)
-**Se servir de tout** : [mixeur](#le-mixeur) · [effets et VST](#effets-et-vst) · [retour de la voix](#entendre-sa-voix-sans-retard) ·
-[correction du casque](#corriger-le-son-du-casque) · [platines DJ](#platines-dj) · [studio](#studio) · [scènes et fichiers](#scènes-et-fichiers)
-**Au besoin** : [raccourcis](#raccourcis) · [dépannage](#dépannage) · [ce que la console ne fait pas](#ce-que-la-console-ne-fait-pas)
+- **Installer** : [Linux](#installer-sous-linux) · [Windows](#installer-sous-windows)
+- **Commencer** : [premier lancement](#premier-lancement) · [comprendre en deux minutes](#comprendre-en-deux-minutes) · [recettes](#recettes)
+- **Tout utiliser** : [mixeur](#le-mixeur) · [effets et VST](#effets-et-vst) · [retour de la voix](#entendre-sa-voix-sans-retard) ·
+  [correction du casque](#corriger-le-son-du-casque) · [platines DJ](#platines-dj) · [studio](#studio) · [scènes et fichiers](#scènes-et-fichiers)
+- **Au besoin** : [raccourcis](#raccourcis) · [dépannage](#dépannage) · [ce que la console ne fait pas](#ce-que-la-console-ne-fait-pas)
 
 ---
 
 ## Installer sous Linux
 
 Copiez les lignes dans un terminal, dans l'ordre. Comptez cinq à quinze minutes, surtout de compilation, et 2 Go de
-disque. Chaque bloc est essayé automatiquement sur une distribution neuve à chaque changement.
+disque. Les lignes des étapes 1 et 2 sont essayées automatiquement sur chacune de ces distributions.
 
 ### 1. Les paquets, selon votre distribution
 
@@ -34,16 +34,17 @@ sudo apt install -y build-essential cmake ninja-build pkg-config git \
 ```bash
 sudo dnf install -y gcc-c++ cmake ninja-build pkgconf git \
   pipewire-devel alsa-lib-devel pipewire-jack-audio-connection-kit-devel \
-  freetype-devel fontconfig-devel libX11-devel libXcomposite-devel libXcursor-devel \
-  libXext-devel libXinerama-devel libXrandr-devel libXrender-devel libXi-devel libcurl-devel
+  freetype-devel fontconfig-devel libcurl-devel libX11-devel libXcomposite-devel \
+  libXcursor-devel libXext-devel libXinerama-devel libXrandr-devel libXrender-devel libXi-devel
 ```
 
 **Arch, Manjaro, EndeavourOS**
 
 <!-- essai: arch -->
 ```bash
-sudo pacman -Syu --needed --noconfirm base-devel cmake ninja git pipewire pipewire-jack alsa-lib \
-  freetype2 fontconfig libx11 libxcomposite libxcursor libxext libxinerama libxrandr libxrender libxi curl
+sudo pacman -Syu --needed --noconfirm base-devel cmake ninja git \
+  pipewire pipewire-jack alsa-lib freetype2 fontconfig curl libx11 \
+  libxcomposite libxcursor libxext libxinerama libxrandr libxrender libxi
 ```
 
 Si `pacman` signale un conflit avec `jack2`, retirez `pipewire-jack` de la ligne : `jack2` suffit.
@@ -54,8 +55,8 @@ Si `pacman` signale un conflit avec `jack2`, retirez `pipewire-jack` de la ligne
 ```bash
 sudo zypper --non-interactive install gcc-c++ cmake ninja pkgconf-pkg-config git \
   pipewire-devel alsa-devel libjack-devel \
-  freetype2-devel fontconfig-devel libX11-devel libXcomposite-devel libXcursor-devel \
-  libXext-devel libXinerama-devel libXrandr-devel libXrender-devel libXi-devel libcurl-devel
+  freetype2-devel fontconfig-devel libcurl-devel libX11-devel libXcomposite-devel \
+  libXcursor-devel libXext-devel libXinerama-devel libXrandr-devel libXrender-devel libXi-devel
 ```
 
 Ubuntu 22.04 et Linux Mint 21 sont trop anciens : leur compilateur et leur CMake ne suffisent pas.

@@ -27,6 +27,7 @@ std::unique_ptr<AudioGraph> createPipeWireGraph() { return nullptr; }
 #include <map>
 #include <mutex>
 #include <set>
+#include <string_view>
 #include <utility>
 
 namespace c1202::linuxaudio

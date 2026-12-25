@@ -4,6 +4,7 @@
 #include "core/util/Utf16.h"
 
 #include <algorithm>
+#include <cctype>
 #include <cmath>
 #include <utility>
 

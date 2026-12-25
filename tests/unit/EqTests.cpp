@@ -4,6 +4,8 @@
 
 #include <doctest/doctest.h>
 
+#include <utility>
+
 using namespace c1202;
 using test::EngineHarness;
 using test::waitUntil;

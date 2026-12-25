@@ -2,6 +2,12 @@
 # fixée. JUCE est toujours téléchargé, sauf si CONSOLE1202_JUCE_DIR désigne une copie locale.
 include(FetchContent)
 
+# En-têtes tiers sans avertissements. Avant CMake 3.25.2, ce mot est mal compris et fait échouer le téléchargement.
+set(quiet_headers "")
+if(CMAKE_VERSION VERSION_GREATER_EQUAL 3.25.2)
+    set(quiet_headers SYSTEM)
+endif()
+
 find_package(Threads REQUIRED)
 
 find_package(nlohmann_json 3.11 QUIET)
@@ -9,7 +15,7 @@ if(NOT nlohmann_json_FOUND)
     FetchContent_Declare(nlohmann_json
         URL https://github.com/nlohmann/json/releases/download/v3.11.3/json.tar.xz
         URL_HASH SHA256=d6c65aca6b1ed68e7a182f4757257b107ae403032760ed6ef121c9d55e81757d
-        SYSTEM)
+        ${quiet_headers})
     FetchContent_MakeAvailable(nlohmann_json)
 endif()
 
@@ -22,7 +28,7 @@ if(CONSOLE1202_BUILD_TESTS)
             GIT_REPOSITORY https://github.com/doctest/doctest.git
             GIT_TAG v2.4.12
             GIT_SHALLOW ON
-            SYSTEM)
+            ${quiet_headers})
         FetchContent_MakeAvailable(doctest)
     endif()
 endif()
@@ -30,13 +36,13 @@ endif()
 if(CONSOLE1202_BUILD_APP)
     set(CONSOLE1202_JUCE_DIR "" CACHE PATH "Copie locale de JUCE 9 (sinon téléchargée)")
     if(CONSOLE1202_JUCE_DIR)
-        add_subdirectory("${CONSOLE1202_JUCE_DIR}" "${CMAKE_BINARY_DIR}/juce" EXCLUDE_FROM_ALL SYSTEM)
+        add_subdirectory("${CONSOLE1202_JUCE_DIR}" "${CMAKE_BINARY_DIR}/juce" EXCLUDE_FROM_ALL ${quiet_headers})
     else()
         FetchContent_Declare(JUCE
             GIT_REPOSITORY https://github.com/juce-framework/JUCE.git
             GIT_TAG 9.0.7
             GIT_SHALLOW ON
-            SYSTEM)
+            ${quiet_headers})
         FetchContent_MakeAvailable(JUCE)
     endif()
 endif()

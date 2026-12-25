@@ -9,3 +9,4 @@ Terminal=false
 Categories=AudioVideo;Audio;Mixer;
 Keywords=mixeur;mixage;micro;casque;VST;DJ;studio;
 StartupNotify=false
+StartupWMClass=Console 1202

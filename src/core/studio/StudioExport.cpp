@@ -1,5 +1,7 @@
 #include "StudioExport.h"
 
+#include <utility>
+
 namespace c1202
 {
 StudioExport::StudioExport (std::unique_ptr<StudioPlan> plan, std::string p, double sampleRate, double from, double to)

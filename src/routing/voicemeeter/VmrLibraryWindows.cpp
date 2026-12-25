@@ -12,6 +12,7 @@
 #include <winsvc.h>
 
 #include <initializer_list>
+#include <utility>
 
 namespace c1202::vmr
 {
