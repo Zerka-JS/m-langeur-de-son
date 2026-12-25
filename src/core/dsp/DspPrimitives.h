@@ -5,6 +5,7 @@
 #include <array>
 #include <atomic>
 #include <cmath>
+#include <complex>
 #include <vector>
 
 namespace c1202::dsp
@@ -49,82 +50,102 @@ private:
     int remaining = 0, rampLength = 480;
 };
 
-// Biquad en forme directe II transposée, coefficients « RBJ cookbook ».
-class Biquad
+// Biquad en forme directe II transposée, coefficients « RBJ cookbook ». En double pour les filtres étroits
+// et graves, où la simple précision ajoute du souffle.
+template <typename T>
+class BasicBiquad
 {
 public:
-    void reset() noexcept { z1 = z2 = 0.0f; }
+    static constexpr T kButterworth = static_cast<T> (0.7071);
 
-    void setLowShelf (double sr, float hz, float gainDb) noexcept
+    void reset() noexcept { z1 = z2 = 0; }
+
+    void setLowShelf (double sr, T hz, T gainDb, T q = kButterworth) noexcept
     {
-        const auto s = design (sr, hz, 0.7071f);
-        const float a = std::pow (10.0f, gainDb / 40.0f), r = 2.0f * std::sqrt (a) * s.alpha;
+        const auto s = design (sr, hz, q);
+        const T a = std::pow (T (10), gainDb / 40), r = 2 * std::sqrt (a) * s.alpha;
         set (a * ((a + 1) - (a - 1) * s.cos + r), 2 * a * ((a - 1) - (a + 1) * s.cos),
              a * ((a + 1) - (a - 1) * s.cos - r), (a + 1) + (a - 1) * s.cos + r,
              -2 * ((a - 1) + (a + 1) * s.cos), (a + 1) + (a - 1) * s.cos - r);
     }
 
-    void setHighShelf (double sr, float hz, float gainDb) noexcept
+    void setHighShelf (double sr, T hz, T gainDb, T q = kButterworth) noexcept
     {
-        const auto s = design (sr, hz, 0.7071f);
-        const float a = std::pow (10.0f, gainDb / 40.0f), r = 2.0f * std::sqrt (a) * s.alpha;
+        const auto s = design (sr, hz, q);
+        const T a = std::pow (T (10), gainDb / 40), r = 2 * std::sqrt (a) * s.alpha;
         set (a * ((a + 1) + (a - 1) * s.cos + r), -2 * a * ((a - 1) + (a + 1) * s.cos),
              a * ((a + 1) + (a - 1) * s.cos - r), (a + 1) - (a - 1) * s.cos + r,
              2 * ((a - 1) - (a + 1) * s.cos), (a + 1) - (a - 1) * s.cos - r);
     }
 
-    void setPeak (double sr, float hz, float gainDb, float q) noexcept
+    void setPeak (double sr, T hz, T gainDb, T q) noexcept
     {
         const auto s = design (sr, hz, q);
-        const float a = std::pow (10.0f, gainDb / 40.0f);
+        const T a = std::pow (T (10), gainDb / 40);
         set (1 + s.alpha * a, -2 * s.cos, 1 - s.alpha * a, 1 + s.alpha / a, -2 * s.cos, 1 - s.alpha / a);
     }
 
-    void setHighPass (double sr, float hz) noexcept
+    void setHighPass (double sr, T hz, T q = kButterworth) noexcept
     {
-        const auto s = design (sr, hz, 0.7071f);
+        const auto s = design (sr, hz, q);
         set ((1 + s.cos) / 2, -(1 + s.cos), (1 + s.cos) / 2, 1 + s.alpha, -2 * s.cos, 1 - s.alpha);
     }
 
-    void setLowPass (double sr, float hz) noexcept
+    void setLowPass (double sr, T hz, T q = kButterworth) noexcept
     {
-        const auto s = design (sr, hz, 0.7071f);
+        const auto s = design (sr, hz, q);
         set ((1 - s.cos) / 2, 1 - s.cos, (1 - s.cos) / 2, 1 + s.alpha, -2 * s.cos, 1 - s.alpha);
     }
 
-    void setAllPass (double sr, float hz) noexcept
+    void setNotch (double sr, T hz, T q) noexcept
     {
-        const auto s = design (sr, hz, 0.7071f);
+        const auto s = design (sr, hz, q);
+        set (1, -2 * s.cos, 1, 1 + s.alpha, -2 * s.cos, 1 - s.alpha);
+    }
+
+    void setAllPass (double sr, T hz) noexcept
+    {
+        const auto s = design (sr, hz, kButterworth);
         set (1 - s.alpha, -2 * s.cos, 1 + s.alpha, 1 + s.alpha, -2 * s.cos, 1 - s.alpha);
     }
 
-    float process (float x) noexcept
+    T process (T x) noexcept
     {
-        const float y = b0 * x + z1;
+        const T y = b0 * x + z1;
         z1 = b1 * x - a1 * y + z2;
         z2 = b2 * x - a2 * y;
         return y;
     }
 
-private:
-    struct Design { float cos, alpha; };
-
-    static Design design (double sr, float hz, float q) noexcept
+    // Gain du filtre à cette fréquence, pour tracer sa courbe.
+    double magnitude (double sr, double hz) const noexcept
     {
-        const float f = std::min (hz, static_cast<float> (sr * 0.49));
-        const float w = 2.0f * kPi * f / static_cast<float> (sr);
-        return { std::cos (w), std::sin (w) / (2.0f * q) };
+        const auto z   = std::polar (1.0, -2.0 * kPiExact * hz / sr);
+        const auto top = (double) b0 + z * ((double) b1 + z * (double) b2), bottom = 1.0 + z * ((double) a1 + z * (double) a2);
+        return std::abs (top) / std::abs (bottom);
     }
 
-    void set (float nb0, float nb1, float nb2, float na0, float na1, float na2) noexcept
+private:
+    static constexpr double kPiExact = 3.14159265358979323846;
+    struct Design { T cos, alpha; };
+
+    static Design design (double sr, T hz, T q) noexcept
     {
-        const float inv = 1.0f / na0;
+        const T f = std::min (hz, static_cast<T> (sr * 0.49));
+        const T w = 2 * static_cast<T> (kPiExact) * f / static_cast<T> (sr);
+        return { std::cos (w), std::sin (w) / (2 * q) };
+    }
+
+    void set (T nb0, T nb1, T nb2, T na0, T na1, T na2) noexcept
+    {
+        const T inv = 1 / na0;
         b0 = nb0 * inv; b1 = nb1 * inv; b2 = nb2 * inv;
         a1 = na1 * inv; a2 = na2 * inv;
     }
 
-    float b0 = 1, b1 = 0, b2 = 0, a1 = 0, a2 = 0, z1 = 0, z2 = 0;
+    T b0 = 1, b1 = 0, b2 = 0, a1 = 0, a2 = 0, z1 = 0, z2 = 0;
 };
+using Biquad = BasicBiquad<float>;
 
 // Isolateur 3 bandes des tables de DJ : chaque bande peut être coupée net. Coupures Linkwitz-Riley
 // 24 dB/octave ; tous les gains à 1, la somme est plate.

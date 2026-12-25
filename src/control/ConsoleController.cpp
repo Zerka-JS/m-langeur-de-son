@@ -236,6 +236,64 @@ ConsoleController::OutputDelay ConsoleController::outputDelay() const
     return d;
 }
 
+ConsoleController::VoiceDelay ConsoleController::voiceDelay (int bus) const
+{
+    VoiceDelay d;
+    const auto timing = router.timing();
+    const auto used   = router.devicesInUse();
+    const double rate = lastStatus.sampleRate, block = blockMs (lastStatus);
+    // Chaque carte travaille au rythme du tampon de son pilote ; à défaut de le connaître, à celui du moteur.
+    const auto bufferMs = [&] (const DevicePath& path)
+    {
+        const int samples = timing && path.driver ? timing->buffers[(size_t) *path.driver] : 0;
+        return samples > 0 && rate > 0.0 ? 1000.0 * samples / rate : block;
+    };
+    d.micMs = block;
+    bool found = false;
+    for (const auto& path : used.inputs) // le micro le plus lent
+        if (! path.name.empty())
+        {
+            double ms = bufferMs (path);
+            if (timing && path.driver == AudioDriver::wdm) // partagé, Windows livre le son par paquets de 10 ms
+                ms = timing->hasShortestInput() ? std::min (ms, 1000.0 * EngineTiming::kMinBuffer / std::max (1.0, rate)) : std::max (ms, 10.0);
+            d.micMs = std::exchange (found, true) ? std::max (d.micMs, ms) : ms;
+        }
+    d.outputMs = bus == A1 || bus >= kNumHardwareBuses ? block : bufferMs (used.outputs[(size_t) bus]); // A1 donne le rythme
+    if (timing)
+        d.addedMs = timing->busDelayMs (bus);
+    if (rate > 0.0)
+    {
+        const auto l = audio.latency();
+        d.effectsMs  = 1000.0 * (l.strips + l.fx + (bus == current.master.mainBus ? l.masterInsert : 0)) / rate;
+    }
+    return d;
+}
+
+void ConsoleController::minimiseDelay()
+{
+    if (auto t = router.timing())
+    {
+        t->removeDelays();
+        t->setBuffers (EngineTiming::kMinBuffer);
+        t->swiftInput = true;
+        router.setTiming (*t);
+    }
+    const auto used = router.devicesInUse();
+    for (size_t i = 0; i < used.inputs.size(); ++i)
+        if (used.inputs[i].canLeaveMme())
+            router.selectDriver (true, (int) i, AudioDriver::wdm);
+    for (size_t b = 0; b < used.outputs.size(); ++b)
+        if (used.outputs[b].canLeaveMme())
+            router.selectDriver (false, (int) b, AudioDriver::wdm);
+}
+
+void ConsoleController::setOutputEq (int bus, EqSettings eq)
+{
+    eq.sanitise();
+    eqs[(size_t) bus] = eq;
+    audio.setOutputEqs (eqs);
+}
+
 ConsoleState ConsoleController::captureScene()
 {
     for (const auto id : allRacks())

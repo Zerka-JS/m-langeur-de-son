@@ -9,19 +9,26 @@ chaque envoi.
 |---|---|:-:|:-:|
 | `unit.scene` | aller-retour JSON exact, fichiers abîmés ou incomplets, valeurs hors plage, accents | ✓ | ✓ |
 | `unit.dsp` | loi de fader réversible, courbes d'égaliseur, 16 programmes bornés et sans clic | ✓ | ✓ |
+| `unit.eq` | profils AutoEq, Equalizer APO et REW, refus expliqués, son conforme à la courbe, fondu sans clic, sortie seule corrigée ; recherche, liste gardée, hors ligne, avec un **faux réseau** | ✓ | ✓ |
 | `unit.rack` | série, parallèle, dry/wet, bypass, PDC à l'échantillon près, NaN, surcharge, modification pendant l'audio | ✓ | ✓ |
 | `unit.mix` | matrice, gains, mute, solo du moteur Linux | ✓ | ✓ |
 | `unit.engine` | gain, PAD, PAN, AUX pré/post, insert post-fader, insert USB, retours FX et leurs sorties, PFL, LINE/USB, changement de fréquence | ✓ | ✓ |
-| `unit.voicemeeter` | connexion, Banana et Potato, synchronisation, inserts audio, voies internes, délais et tampons, reconnexion — avec un **faux Voicemeeter** | ✓ | ✓ |
-| `unit.controller` | qui fait foi à la connexion, platine jouée à travers un faux Banana jusqu'à A1, retard affiché, scènes hors ligne, racks, effet déplacé d'une colonne à l'autre, plugins absents | ✓ | ✓ |
+| `unit.voicemeeter` | connexion, Banana et Potato, synchronisation, inserts audio, voies internes, délais et tampons, cartes et pilotes, reconnexion — avec un **faux Voicemeeter** | ✓ | ✓ |
+| `unit.controller` | qui fait foi à la connexion, platine jouée à travers un faux Banana jusqu'à A1, retour de la voix et retard au minimum, scènes hors ligne, racks, effet déplacé d'une colonne à l'autre, plugins absents | ✓ | ✓ |
 | `unit.media` | lecture à vitesse variable, tempo détecté à 0,03 % près, WAV écrits et relus, fichier interrompu | ✓ | ✓ |
 | `unit.dj` | calage de la synchro, boucles, repères, CUE, scratch, égaliseur, crossfader, casque, enregistrement | ✓ | ✓ |
 | `unit.studio` | édition et annulation, fichiers de projet, lecture exacte, fondus, automation, prises recalées, export | ✓ | ✓ |
 | `integration.PipeWire` | vrai serveur : son joué dans VAIO, capté sur B1 et A1, serveur tué puis relancé, nettoyage ; platine et piste du studio captées aux haut-parleurs, prise enregistrée, COUPER TOUT | | ✓ |
 | `integration.JACK` | vrai serveur `jackd`, repli et reconnexion | | ✓ |
-| `integration.PluginHost` | vrai plugin VST3, plugin qui plante, plugin figé, état, latence, fenêtre ; fichiers WAV, AIFF, FLAC, OGG, MP3 et fichiers abîmés | ✓ | ✓ |
+| `integration.PluginHost` | vrai plugin VST3, plugin qui plante, plugin figé, état, latence, fenêtre ; fichiers WAV, AIFF, FLAC, OGG, MP3 et fichiers abîmés ; téléchargement depuis un serveur local | ✓ | ✓ |
 
 Les tests PipeWire et JACK lancent leur propre serveur, isolé : votre session audio n'est pas touchée.
+
+La vraie base AutoEq demande Internet : la CI l'essaie à part, sans bloquer.
+
+```bash
+./build/tests/console1202_host_tests --no-skip "--test-case=*AutoEq*"
+```
 
 Recherche d'erreurs mémoire et d'accès concurrents (Linux) :
 
@@ -55,6 +62,9 @@ faux Voicemeeter.
 | W14 | Mettre 500 ms à A1 dans System Settings, puis SUPPRIMER LES DÉLAIS | le retard s'affiche en rouge, puis disparaît, à l'oreille aussi ; System Settings montre 0 |
 | W15 | RAPIDE, puis SÛR | brève coupure, bloc de la barre d'état à 128 puis 512 ; mêmes valeurs dans System Settings |
 | W16 | Banana : SOLO sur la voie USB pendant qu'un micro est ouvert | seul le retour USB s'entend |
+| W17 | Carte et micro en MME, s'écouter au casque sur A1, puis RETARD AU MINIMUM | cartes en WDM dans Voicemeeter, tampons à 128, « swift » actif ; la voix revient nettement plus tôt, les millisecondes baissent |
+| W18 | Même chose avec une carte ASIO sur A1 | la carte reste en ASIO ; son tampon se règle dans son pilote |
+| W19 | EQ sur A2, chercher son casque, l'appliquer, comparer | différence audible sur A2 seulement ; ni clic ni retard ; profil retrouvé au lancement suivant |
 
 ## 3. Linux
 

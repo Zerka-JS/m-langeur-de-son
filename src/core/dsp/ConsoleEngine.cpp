@@ -190,6 +190,8 @@ void ConsoleEngine::prepare (double rate, int maxBlock)
     }
     usbRack.prepare (rate, maxBlock);
     master.prepare (rate, maxBlock);
+    for (auto& eq : correction)
+        eq.prepare (rate);
     auxGain.prepare (rate);
     pflFade.prepare (rate);
     usbReturnGain.prepare (rate);
@@ -586,6 +588,10 @@ void ConsoleEngine::processBuses (const BusBlock& block) noexcept
 
     for (auto* guest : guests)
         guest->captureBuses (block, active.mainBus);
+
+    const auto& eqs = outputEqs.read();
+    for (size_t b = 0; b < correction.size(); ++b)
+        correction[b].process (eqs[b], block.channels[b][0], block.channels[b][1], n);
 
     const auto used = (float) ((blockSeconds + secondsSince (start)) * block.sampleRate / n);
     const float previous = load.load (std::memory_order_relaxed);

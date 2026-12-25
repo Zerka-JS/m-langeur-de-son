@@ -37,6 +37,8 @@ entrée du strip
 fader, mute, solo, matrice A1..B3   ← Voicemeeter, ou RouterMixEngine sous Linux
   │  processBuses()
   ├─ + retours FX, + AUX, PFL à la place de l'écoute, insert MASTER
+  ├─ captation par le studio et les platines
+  ├─ correction du casque (sorties A)
   ▼
 gain et mute du bus → carte son (A1..A5) ou micro virtuel (B1..B3)
 ```
@@ -137,8 +139,13 @@ mixeur, en cliquant sur le nom d'un bus.
   routes. Ces réglages appartiennent à la console et ne sont jamais envoyés à Voicemeeter. Les bus absents
   sont grisés et ne mènent nulle part. `RouterStatus::layout` l'annonce au reste de l'application.
 - **Délais** : `Option.delay` (délai de chaque sortie A), délai caché dans l'égaliseur des bus,
-  `Option.buffer.*` et `Option.mode.exclusif`, relus deux fois par seconde. Un tampon changé est suivi d'un
-  seul `Command.Restart` ; un délai se change sans couper le son.
+  `Option.buffer.*`, `Option.mode.exclusif` et `Option.mode.swift`, relus deux fois par seconde. Un tampon
+  changé est suivi d'un seul `Command.Restart` ; un délai se change sans couper le son.
+- **Cartes et pilotes** (`EngineDevices`) : l'API donne le nom de la carte de chaque entrée et sortie, pas son
+  pilote. Il est déduit de la liste des périphériques (les noms MME sont coupés à 31 caractères), de ce que la
+  console a choisi elle-même et, pour A1, de la taille des blocs. Dans le doute, il reste inconnu.
+- **Retour de la voix** (`ConsoleController::voiceDelay`) : délai de la sortie, tampon du micro le plus lent,
+  tampon de la sortie et latence des effets.
 - Les réglages sont lus et écrits par l'API. Une valeur que l'utilisateur vient de changer n'est pas
   écrasée par une lecture en retard : le fader ne « rebondit » pas.
 - L'audio passe par les inserts officiels (`VBVMR_AudioCallbackRegister`, entrées et sorties). Une
@@ -156,6 +163,16 @@ mixeur, en cliquant sur le nom d'un bus.
 - Au démarrage sans serveur, l'application demande à systemd de lancer `pipewire`, `pipewire-pulse`
   et `wireplumber`.
 - JACK seul fonctionne, mais sans entrées virtuelles visibles par les applications de bureau.
+
+## Correction du casque
+
+`HeadphoneLibrary` garde la liste d'AutoEq (8 800 mesures) une semaine sur le disque, et s'en sert plus
+longtemps sans réseau. Elle travaille sur son propre thread ; `WebFetcher` télécharge, avec WinINet sous
+Windows et libcurl sous Linux. `parseEqText` lit un profil, au plus 32 filtres, et refuse ce qu'il ne saurait pas
+rendre fidèlement. `ParametricEq` l'applique en double précision, sans latence, avec un fondu de 20 ms à chaque
+changement.
+
+Le profil dépend du casque branché : il est dans les réglages de la machine (`AppSettings`), pas dans la scène.
 
 ## Racks et latence
 
@@ -232,7 +249,7 @@ avec une explication.
 ├── src/
 │   ├── core/
 │   │   ├── model/            ConsoleSpec (console réelle), ConsoleState, SceneSerializer
-│   │   ├── dsp/              ConsoleEngine et ses invités, MultiFx (16 programmes), filtres
+│   │   ├── dsp/              ConsoleEngine et ses invités, MultiFx (16 programmes), filtres, correction du casque
 │   │   ├── media/            sons en mémoire, analyse du tempo, écriture des WAV
 │   │   ├── studio/           projet, moteur et export du studio
 │   │   ├── dj/               moteur des platines
@@ -241,8 +258,8 @@ avec une explication.
 │   ├── routing/              IAudioRouterBackend, RouterMixEngine, StripFader, moteur simulé
 │   │   ├── voicemeeter/      backend Windows, plan des éditions Banana et Potato
 │   │   └── linux/            backend PipeWire / JACK
-│   ├── control/              ConsoleController, StudioController, DjController, réglages de la machine
-│   ├── host/                 catalogue, analyse et chargement VST, fenêtres, lecture des fichiers audio
+│   ├── control/              ConsoleController, StudioController, DjController, réglages, profils de casque
+│   ├── host/                 catalogue, analyse et chargement VST, fenêtres, fichiers audio, téléchargement
 │   ├── ui/                   composants
 │   └── app/                  point d'entrée
 ├── tests/

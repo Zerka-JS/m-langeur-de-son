@@ -400,12 +400,13 @@ TEST_CASE ("tampons : réglés d'un coup, puis une seule relance du moteur audio
     CHECK (buffer (AudioDriver::mme) == 1024);
     CHECK (buffer (AudioDriver::wdm) == 512);
 
-    s.changeTiming ([] (EngineTiming& t) { t.setBuffers (128); t.exclusiveInput = true; });
+    s.changeTiming ([] (EngineTiming& t) { t.setBuffers (128); t.exclusiveInput = t.swiftInput = true; });
     CHECK (waitUntil ([&] { return s.vm.writeCount ("Command.Restart") == 1; }));
     CHECK (s.vm.value ("Option.buffer.wdm") == 128.0f);
     CHECK (s.vm.value ("Option.buffer.ks") == 128.0f);
-    CHECK (s.vm.value ("Option.buffer.mme") == 256.0f);
+    CHECK (s.vm.value ("Option.buffer.mme") == 512.0f); // le plus court qui lui serve
     CHECK (s.vm.value ("Option.mode.exclusif") == 1.0f);
+    CHECK (s.vm.value ("Option.mode.swift") == 1.0f);
     CHECK (s.vm.writeCount ("Option.buffer.asio") == 0); // laissé au pilote
     std::this_thread::sleep_for (500ms);
     CHECK (s.vm.writeCount ("Command.Restart") == 1);
@@ -423,13 +424,85 @@ TEST_CASE ("tampons : réglés d'un coup, puis une seule relance du moteur audio
     CHECK (s.vm.writeCount ("Command.Restart") == 3);
 }
 
-TEST_CASE ("pilote de A1 : reconnu quand c'est certain")
+TEST_CASE ("cartes en service : nom et pilote, quand c'est certain")
+{
+    using Vm = FakeVoicemeeter;
+    const std::string longName = "Microphone (Interface de studio été 2027)"; // MME n'en garde que 31 caractères
+    Setup s;
+    s.vm.inputDevices  = { { Vm::mme, "Microphone (Interface de studio" }, { Vm::wdm, longName }, { Vm::ks, "Micro KS" } };
+    s.vm.outputDevices = { { Vm::mme, "Casque" }, { Vm::wdm, "Casque" }, { Vm::wdm, "Enceintes" }, { Vm::asio, "Pilote de studio" } };
+    s.vm.choosesDevice ("Strip[0]", "Microphone (Interface de studio");
+    s.vm.choosesDevice ("Bus[0]", "Enceintes");
+    s.vm.choosesDevice ("Bus[1]", "Casque");
+    CHECK (s.backend.devicesInUse().outputs[A1].name.empty());
+    REQUIRE (s.connect (vmr::editionBanana));
+
+    auto used = s.backend.devicesInUse();
+    CHECK (used.inputs[0].driver == AudioDriver::mme);
+    CHECK (used.inputs[0].choice (AudioDriver::wdm) == "wdm:" + longName);
+    CHECK (used.inputs[0].choice (AudioDriver::ks).empty());
+    CHECK (used.inputs[0].canLeaveMme());
+    CHECK (used.inputs[1].name.empty());
+    CHECK (used.outputs[A1].driver == AudioDriver::wdm);
+    CHECK_FALSE (used.outputs[A1].canLeaveMme());
+    // « Casque » existe sous deux pilotes : on ne prétend pas savoir, mais on peut proposer.
+    CHECK (used.outputs[A2].name == "Casque");
+    CHECK_FALSE (used.outputs[A2].driver.has_value());
+    CHECK (used.outputs[A2].canLeaveMme());
+    const auto items = s.backend.diagnose();
+    CHECK (std::any_of (items.begin(), items.end(), [] (const auto& i) { return i.action == RepairAction::openTimingSettings && i.detail.find ("MME") != std::string::npos; }));
+
+    // Changer de pilote garde la carte, et prévaut ensuite sur l'ambiguïté.
+    s.backend.selectDriver (true, 0, AudioDriver::wdm);
+    s.backend.selectDriver (false, A2, AudioDriver::wdm);
+    s.backend.selectDriver (false, A1, AudioDriver::asio); // cette carte n'a pas d'ASIO : sans effet
+    s.backend.selectDriver (false, A5, AudioDriver::wdm);  // ni Banana de A5
+    used = s.backend.devicesInUse(); // visible tout de suite
+    CHECK (used.inputs[0].driver == AudioDriver::wdm);
+    CHECK (used.inputs[0].choice (AudioDriver::mme) == "mme:Microphone (Interface de studio");
+    CHECK (used.outputs[A2].driver == AudioDriver::wdm);
+    CHECK (waitUntil ([&] { const std::scoped_lock lock (s.vm.mutex); return s.vm.strings["Strip[0].device.wdm"] == longName && s.vm.strings["Bus[1].device.wdm"] == "Casque"; }));
+    CHECK_FALSE ([&] { const std::scoped_lock lock (s.vm.mutex); return s.vm.strings.contains ("Bus[0].device.asio"); }());
+
+    // Rien n'avait été imposé par la console : elle ne se met pas à le faire au prochain démarrage.
+    CHECK (s.backend.deviceAssignments() == DeviceAssignments {});
+
+    // Un choix fait ensuite dans Voicemeeter est suivi.
+    s.vm.choosesDevice ("Bus[1]", "Enceintes");
+    CHECK (waitUntil ([&] { return s.backend.devicesInUse().outputs[A2].name == "Enceintes"; }));
+}
+
+TEST_CASE ("pilote de A1 : la taille des blocs départage deux pilotes")
 {
     Setup s;
+    s.vm.outputDevices = { { FakeVoicemeeter::mme, "Casque" }, { FakeVoicemeeter::wdm, "Casque" } };
+    s.vm.choosesDevice ("Bus[0]", "Casque");
     REQUIRE (s.connect (vmr::editionBanana));
-    CHECK_FALSE (s.timing().mainDriver.has_value()); // le faux A1 n'est dans aucune liste
-    { const std::scoped_lock lock (s.vm.mutex); s.vm.a1Device = "Voicemeeter Input (été)"; s.vm.dirty = true; }
-    CHECK (waitUntil ([&] { return s.timing().mainDriver == AudioDriver::wdm; }));
+    CHECK_FALSE (s.backend.devicesInUse().outputs[A1].driver.has_value());
+    CHECK (waitUntil ([&] { s.vm.runAudio (512); return s.backend.devicesInUse().outputs[A1].driver == AudioDriver::wdm; }));
+}
+
+TEST_CASE ("cartes jumelles aux noms coupés : aucun pilote proposé au hasard")
+{
+    Setup s;
+    s.vm.inputDevices = { { FakeVoicemeeter::mme, "Microphone (Interface de studio" }, { FakeVoicemeeter::wdm, "Microphone (Interface de studio 1)" }, { FakeVoicemeeter::wdm, "Microphone (Interface de studio 2)" } };
+    s.vm.choosesDevice ("Strip[0]", "Microphone (Interface de studio");
+    REQUIRE (s.connect (vmr::editionBanana));
+    CHECK (s.backend.devicesInUse().inputs[0].driver == AudioDriver::mme);
+    CHECK_FALSE (s.backend.devicesInUse().inputs[0].canLeaveMme());
+}
+
+TEST_CASE ("un périphérique imposé par la console garde le pilote choisi ensuite")
+{
+    Setup s;
+    s.vm.outputDevices = { { FakeVoicemeeter::mme, "Casque" }, { FakeVoicemeeter::wdm, "Casque" } };
+    DeviceAssignments wanted;
+    wanted.outputs[A1] = "mme:Casque";
+    s.backend.setDeviceAssignments (wanted);
+    REQUIRE (s.connect (vmr::editionBanana));
+    REQUIRE (waitUntil ([&] { return s.backend.devicesInUse().outputs[A1].name == "Casque"; }));
+    s.backend.selectDriver (false, A1, AudioDriver::wdm);
+    CHECK (s.backend.deviceAssignments().outputs[A1] == "wdm:Casque");
 }
 
 TEST_SUITE_END();

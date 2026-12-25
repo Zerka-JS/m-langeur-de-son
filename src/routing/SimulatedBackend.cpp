@@ -5,6 +5,15 @@
 
 namespace c1202
 {
+SimulatedBackend::SimulatedBackend (RouterLayout l) : layout (l)
+{
+    delays.buffers  = { 1024, 512, 512, 0 };
+    const auto card = [] (const char* name, AudioDriver driver) { return DevicePath { name, driver, { std::string ("mme:") + name, std::string ("wdm:") + name, {}, {} } }; };
+    used.inputs[0]  = card ("Micro (démonstration)", AudioDriver::mme);
+    used.outputs[0] = card ("Casque (démonstration)", AudioDriver::wdm);
+    used.outputs[1] = card ("Haut-parleurs (démonstration)", AudioDriver::mme);
+}
+
 void SimulatedBackend::start (IRouterAudioProcessor& p)
 {
     stop();

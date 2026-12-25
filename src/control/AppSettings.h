@@ -1,6 +1,7 @@
 // Réglages propres à la machine : ils ne voyagent jamais dans une scène.
 #pragma once
 
+#include "core/dsp/ParametricEq.h"
 #include "routing/RouterTypes.h"
 
 #include <string>
@@ -14,7 +15,11 @@ enum class MainMode { mixer, console, studio, dj };
 
 struct AppSettings
 {
+    // Correction du casque branché sur chaque sortie. Nom : « Sennheiser HD 600 (oratory1990) ».
+    struct OutputEq { std::string name; EqSettings eq; };
+
     DeviceAssignments devices;
+    std::array<OutputEq, kNumHardwareBuses> outputEq;
     std::vector<std::string> pluginFolders; // en plus des dossiers standard de l'OS
     MainMode mode = MainMode::mixer;
     std::string studioProject; // dernier projet ouvert ou enregistré ; vide : jamais enregistré

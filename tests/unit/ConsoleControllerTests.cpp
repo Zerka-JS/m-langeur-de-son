@@ -221,6 +221,62 @@ TEST_CASE_FIXTURE (BananaSetup, "retard affiché : délai de la sortie principal
     CHECK (waitUntil ([&] { pump(); vm.runMixedAudio(); return console.outputDelay().effectsMs == doctest::Approx (10000.0 / 48000); }));
 }
 
+TEST_CASE_FIXTURE (BananaSetup, "retour de la voix : chaque maillon compte, puis tout est mis au plus court")
+{
+    using Vm = test::FakeVoicemeeter;
+    vm.inputDevices  = { { Vm::mme, "Micro" }, { Vm::wdm, "Autre micro" } };
+    vm.outputDevices = { { Vm::wdm, "Casque" }, { Vm::mme, "Enceintes" } };
+    vm.choosesDevice ("Strip[0]", "Micro");
+    vm.choosesDevice ("Strip[1]", "Autre micro");
+    vm.choosesDevice ("Bus[0]", "Casque");
+    vm.choosesDevice ("Bus[1]", "Enceintes");
+    vm.userChanges ("Option.delay[1]", 100.0f);
+    REQUIRE (connect());
+    REQUIRE (waitUntil ([&] { return backend.timing().has_value(); }));
+    pump();
+    const double ms = 1000.0 / 48000;
+
+    auto d = console.voiceDelay (A1);
+    CHECK (d.micMs == doctest::Approx (1024 * ms)); // le micro le plus lent, par MME
+    CHECK (d.outputMs == doctest::Approx (256 * ms)); // A1 donne le rythme : la taille des blocs reçus
+    CHECK (d.addedMs == 0.0);
+    d = console.voiceDelay (A2);
+    CHECK (d.outputMs == doctest::Approx (1024 * ms));
+    CHECK (d.addedMs == 100.0);
+    CHECK (d.totalMs() == doctest::Approx (100.0 + 2048 * ms));
+
+    console.addSlot ({ RackId::Kind::channelPre, 0 }, plugin ("Présent")); // 10 échantillons
+    CHECK (waitUntil ([&] { pump(); vm.runMixedAudio(); return console.voiceDelay (A1).effectsMs == doctest::Approx (10 * ms); }));
+
+    vm.choosesDevice ("Strip[0]", ""); // ne reste que le micro WDM : Windows le livre au mieux toutes les 10 ms
+    CHECK (waitUntil ([&] { return console.voiceDelay (A1).micMs == doctest::Approx (512 * ms); }));
+    console.minimiseDelay();
+    d = console.voiceDelay (A2);
+    CHECK (d.addedMs == 0.0);
+    CHECK (d.micMs == doctest::Approx (128 * ms));
+    CHECK (waitUntil ([&] { return vm.value ("Option.delay[1]") == 0.0f && vm.value ("Option.buffer.wdm") == 128.0f && vm.value ("Option.mode.swift") == 1.0f; }));
+    auto t = *backend.timing();
+    t.swiftInput = false;
+    backend.setTiming (t);
+    CHECK (console.voiceDelay (A2).micMs == doctest::Approx (10.0));
+}
+
+TEST_CASE_FIXTURE (BananaSetup, "retard au minimum : les cartes quittent MME quand elles existent en WDM")
+{
+    using Vm = test::FakeVoicemeeter;
+    vm.inputDevices  = { { Vm::mme, "Micro" }, { Vm::wdm, "Micro" } };
+    vm.outputDevices = { { Vm::mme, "Casque (Carte au nom bien long " }, { Vm::mme, "Enceintes" }, { Vm::wdm, "Casque (Carte au nom bien long et même plus)" } };
+    vm.choosesDevice ("Strip[0]", "Micro");
+    vm.choosesDevice ("Bus[0]", vm.outputDevices[0].second);
+    vm.choosesDevice ("Bus[1]", "Enceintes");
+    REQUIRE (connect());
+    REQUIRE (waitUntil ([&] { return backend.timing().has_value(); }));
+    console.minimiseDelay();
+    CHECK (waitUntil ([&] { const std::scoped_lock lock (vm.mutex); return vm.strings["Strip[0].device.wdm"] == "Micro" && vm.strings["Bus[0].device.wdm"] == "Casque (Carte au nom bien long et même plus)"; }));
+    const std::scoped_lock lock (vm.mutex);
+    CHECK_FALSE (vm.strings.contains ("Bus[1].device.wdm")); // n'existe que par MME : elle y reste
+}
+
 TEST_CASE_FIXTURE (BananaSetup, "Banana : il impose ce qu'il a, la console garde le reste")
 {
     vm.userChanges ("Strip[3].Gain", -18.0f); // VAIO, voie 7/8

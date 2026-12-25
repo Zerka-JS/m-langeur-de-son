@@ -47,6 +47,8 @@ public:
 
     std::optional<EngineTiming> timing() const override;
     void setTiming (const EngineTiming&) override;
+    EngineDevices devicesInUse() const override;
+    void selectDriver (bool isInput, int index, AudioDriver) override;
 
     std::vector<DiagnosticItem> diagnose() override;
     bool repair (RepairAction) override;
@@ -80,6 +82,8 @@ private:
     void readParameters (bool initial);
     void readTiming();
     void readDevices();
+    void readDevicesInUse();
+    DevicePath findPath (bool isInput, size_t index, const std::string& name) const; // sous le verrou
     void pollLevels();
     void updateRealtime(); // réglages lus par le thread audio
     void setStatus (RouterState, std::string message);
@@ -108,7 +112,11 @@ private:
     std::array<bool, kNumHardwareBuses> outputChosen {};
     std::optional<EngineTiming> knownTiming;
     std::map<std::string, float> pendingOptions;
-    std::string audioProblem, a1Device;
+    EngineDevices used;
+    std::map<std::string, std::string> pendingDevices; // paramètre de l'API et nom du périphérique
+    std::array<std::string, kNumHardwareStrips> inputPicked;   // identifiants choisis ici, avec leur pilote
+    std::array<std::string, kNumHardwareBuses> outputPicked;
+    std::string audioProblem;
     vmr::Long launchRequested = 0; // édition
     bool showRequested = false, restartRequested = false;
 
@@ -132,7 +140,7 @@ private:
     bool stripsDone = false; // processInputs() a rempli localStrips pour ce bloc
 
     std::uint64_t lastSeenBlocks = 0;
-    Clock::time_point lastAudioProgress {}, lastAudioStart {}, lastTimingRead {}, lastTimingWrite {};
+    Clock::time_point lastAudioProgress {}, lastAudioStart {}, lastTimingRead {}, lastTimingWrite {}, lastDeviceWrite {};
     std::optional<Clock::time_point> restartAt; // les nouveaux tampons demandent de relancer le moteur
     bool callbackRegistered = false;
     std::jthread thread;

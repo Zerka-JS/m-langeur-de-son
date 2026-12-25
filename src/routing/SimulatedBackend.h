@@ -12,7 +12,7 @@ namespace c1202
 class SimulatedBackend final : public IAudioRouterBackend
 {
 public:
-    explicit SimulatedBackend (RouterLayout l = {}) : layout (l) { delays.buffers = { 1024, 512, 512, 0 }; delays.mainDriver = AudioDriver::wdm; }
+    explicit SimulatedBackend (RouterLayout = {});
     ~SimulatedBackend() override { stop(); }
 
     RouterCapabilities capabilities() const override { return { true, false, false }; }
@@ -40,6 +40,8 @@ public:
         delays = t;
         block  = std::clamp (t.buffers[(size_t) AudioDriver::wdm], EngineTiming::kMinBuffer, EngineTiming::kMaxBuffer);
     }
+    EngineDevices devicesInUse() const override { return running ? used : EngineDevices {}; }
+    void selectDriver (bool isInput, int index, AudioDriver d) override { (isInput ? used.inputs[(size_t) index] : used.outputs[(size_t) index]).driver = d; }
     std::vector<DiagnosticItem> diagnose() override;
     bool repair (RepairAction) override { return false; }
 
@@ -48,6 +50,7 @@ private:
 
     const RouterLayout layout;
     EngineTiming delays; // thread de messages
+    EngineDevices used;  // cartes imaginaires, pour voir l'interface comme avec un vrai moteur
     std::atomic<int> block { 512 };
     RouterMixEngine mix;
     std::jthread thread;

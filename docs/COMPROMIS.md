@@ -29,14 +29,15 @@ Les plugins VST Linux dessinent dans une fenêtre X11 que l'hôte leur fournit. 
 
 | | Qui la fixe | Où la changer |
 |---|---|---|
-| Windows | le pilote de la sortie A1 de Voicemeeter | Réglages > Retard et délais du son, ou System Settings de Voicemeeter |
+| Windows | le pilote de la sortie A1 de Voicemeeter | Réglages > Retour de la voix et délais, ou System Settings de Voicemeeter |
 | Linux | PipeWire ; l'application demande 512 échantillons | `PIPEWIRE_LATENCY=128/48000 Console1202` |
 
 À 48 kHz, un bloc de 512 dure 10,7 ms, un bloc de 128, 2,7 ms. Plus il est court, moins un plugin a
 de temps pour calculer. La console n'ajoute aucun bloc.
 
-**Le retard affiché est un minimum** : délai ajouté à la sortie principale, un bloc et la latence des
-effets. La carte son, son pilote et un casque Bluetooth (souvent 100 à 250 ms) s'y ajoutent sans que rien
+**Le retour de la voix affiché est un minimum** : délai ajouté à la sortie, tampon du micro, tampon de la
+sortie et latence des effets. En WDM partagé, Windows livre le micro au mieux toutes les 10 ms ; le mode
+« swift » ou exclusif descend plus bas, au risque de craquements sur certaines cartes. La carte son, son pilote et un casque Bluetooth (souvent 100 à 250 ms) s'y ajoutent sans que rien
 ne permette de les lire. Sont hors de portée aussi : « Écouter ce périphérique » de Windows, et le retour
 audio d'OBS ou de Discord, qui font entendre le son une seconde fois.
 
@@ -45,8 +46,8 @@ Au-delà de 16 384 échantillons de latence pour un slot, la compensation s'arr�
 ## Limites de l'API Voicemeeter
 
 - Les inserts audio ne servent qu'une application à la fois.
-- L'API donne le nom du périphérique de A1, pas son type de pilote. Le panneau des délais ne le désigne
-  que s'il se déduit sans ambiguïté de la liste des périphériques.
+- L'API donne le nom des cartes, pas leur pilote. La console ne l'affiche que s'il se déduit sans ambiguïté.
+- **MME** ne descend pas sous 512 échantillons ici : c'est la valeur basse conseillée par VB-Audio.
 - **Banana** : un solo posé sur une voie interne (4, 5 ou USB) tait les voies de Voicemeeter dans l'insert,
   sans toucher à leurs boutons ; sa fenêtre ne le montre donc pas. À l'inverse, un solo posé dans
   Voicemeeter tait bien les voies internes.
@@ -54,6 +55,14 @@ Au-delà de 16 384 échantillons de latence pour un slot, la compensation s'arr�
 - Fader, mute et solo restent dans Voicemeeter : un mute coupe donc aussi la queue de réverbération
   placée en insert, mais pas celle des bus FX.
 - L'état de la licence n'est pas exposé (voir ARCHITECTURE.md).
+
+## Correction du casque
+
+- Elle vaut pour un modèle, pas pour votre exemplaire ni vos oreilles : c'est un point de départ.
+- Le préampli du profil baisse le volume, souvent de 5 à 8 dB, pour ne jamais saturer.
+- Les corrections différentes à gauche et à droite et les fichiers `GraphicEQ` sont refusés, avec une explication.
+- Elle passe par l'insert de sortie de Voicemeeter : si une autre application le tient, elle ne s'entend pas.
+- La recherche demande Internet la première fois. Sous Linux, elle demande aussi libcurl ; sans elle, reste l'import.
 
 ## Studio : ce qu'il ne fait pas
 

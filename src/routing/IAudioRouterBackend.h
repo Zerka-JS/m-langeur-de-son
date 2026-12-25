@@ -52,6 +52,9 @@ public:
     // Vide si le moteur ne permet pas de les régler, ou n'est pas connecté.
     virtual std::optional<EngineTiming> timing() const { return std::nullopt; }
     virtual void setTiming (const EngineTiming&) {}
+    // Les cartes en service. Changer de pilote garde la carte.
+    virtual EngineDevices devicesInUse() const { return {}; }
+    virtual void selectDriver (bool /*isInput*/, int /*index*/, AudioDriver) {}
 
     // --- Assistant de diagnostic ---
     virtual std::vector<DiagnosticItem> diagnose() = 0;

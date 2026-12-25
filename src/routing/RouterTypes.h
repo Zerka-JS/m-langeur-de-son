@@ -119,11 +119,13 @@ struct EngineTiming
     // Taille du bloc par type de pilote, en échantillons. ASIO : 0 laisse choisir le pilote.
     std::array<int, kDriverNames.size()> buffers { kUnknownBuffer, kUnknownBuffer, kUnknownBuffer, kUnknownBuffer };
     bool exclusiveInput = false; // entrée WDM réservée à Voicemeeter
-    std::optional<AudioDriver> mainDriver; // celui de A1, qui donne la taille de bloc ; vide si inconnu. Lecture seule
+    bool swiftInput = false;     // entrée WDM au plus court ; VB-Audio prévient que ce mode peut être instable
 
     bool operator== (const EngineTiming&) const = default;
 
     float busDelayMs (int bus) const noexcept { return eqDelayMs[(size_t) bus] + (bus < kNumHardwareBuses ? delayMs[(size_t) bus] : 0.0f); }
+    // Avec l'un de ces deux modes, Voicemeeter lit un micro WDM par les plus petits blocs possibles.
+    bool hasShortestInput() const noexcept { return exclusiveInput || swiftInput; }
     float longestDelayMs() const noexcept
     {
         float longest = 0.0f;
@@ -137,12 +139,34 @@ struct EngineTiming
         eqDelayMs.fill (0.0f);
     }
     // Même réactivité pour tous les pilotes, sauf ASIO : lui se règle dans son propre panneau.
-    // MME, plus ancien, décroche avec un tampon aussi court que les autres : il en reçoit le double.
+    // MME, plus ancien, ne descend pas utilement sous 512 échantillons.
     void setBuffers (int samples) noexcept
     {
-        buffers[(size_t) AudioDriver::mme] = std::min (kMaxBuffer, 2 * samples);
+        buffers[(size_t) AudioDriver::mme] = std::clamp (2 * samples, 512, kMaxBuffer);
         buffers[(size_t) AudioDriver::wdm] = buffers[(size_t) AudioDriver::ks] = samples;
     }
+};
+
+// Une entrée ou une sortie physique : la carte en service, et les pilotes par lesquels on peut l'atteindre.
+// Le pilote compte beaucoup : par MME, un micro arrive nettement plus tard que par WDM ou KS.
+struct DevicePath
+{
+    std::string name;                  // vide : aucun périphérique
+    std::optional<AudioDriver> driver; // vide si le moteur ne permet pas de le savoir
+    std::array<std::string, kDriverNames.size()> choices; // identifiant de la même carte par pilote ; vide si elle n'y est pas
+
+    bool operator== (const DevicePath&) const = default;
+    const std::string& choice (AudioDriver d) const noexcept { return choices[(size_t) d]; }
+    // Passe par MME, ou peut-être, alors que la même carte existe en WDM.
+    bool canLeaveMme() const noexcept
+    {
+        return ! choice (AudioDriver::wdm).empty() && (driver ? *driver == AudioDriver::mme : ! choice (AudioDriver::mme).empty());
+    }
+};
+struct EngineDevices
+{
+    std::array<DevicePath, kNumHardwareStrips> inputs;
+    std::array<DevicePath, kNumHardwareBuses> outputs;
 };
 
 // Durée d'un bloc, en millisecondes.

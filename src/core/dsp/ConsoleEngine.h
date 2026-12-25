@@ -1,13 +1,14 @@
 // Traitement audio de la console, réparti sur les deux points d'insertion du moteur de routage.
 //
 //  processStrips : entrée, PAD, gain, coupe-bas, EQ, inserts, pan, prélèvement des départs et du PFL
-//  processBuses  : bus FX, retours, AUX SEND, insert master, écoute PFL
+//  processBuses  : bus FX, retours, AUX SEND, insert master, écoute PFL, correction des sorties
 //
 // Le fader, le mute, le solo et les routes sont appliqués par le moteur ENTRE les deux appels.
 #pragma once
 
 #include "ConsoleGuest.h"
 #include "DspPrimitives.h"
+#include "ParametricEq.h"
 #include "core/rack/Rack.h"
 #include "core/util/RealtimeSwap.h"
 #include "routing/IRouterAudioProcessor.h"
@@ -30,6 +31,9 @@ public:
 
     // --- Thread de messages ------------------------------------------------------------------
     void setState (const ConsoleState&);          // copie les réglages vers le thread audio
+    // Correction du casque ou des enceintes branchés sur A1..A5. Dernier maillon : un enregistrement n'en garde rien.
+    using OutputEqs = std::array<EqSettings, kNumHardwareBuses>;
+    void setOutputEqs (const OutputEqs& eqs) { outputEqs.write (eqs); }
     Rack& channelRack (int channel, InsertPoint); // propriété du moteur, valable à vie
     Rack& fxRack (int bus) { return fxRacks[(size_t) bus]; }
     Rack& usbReturnRack() { return usbRack; }
@@ -92,6 +96,8 @@ private:
     void welcomeGuests (const StripBlock&) noexcept;
 
     TripleBuffer<Params> params;
+    TripleBuffer<OutputEqs> outputEqs;
+    std::array<ParametricEq, kNumHardwareBuses> correction;
     Params active {}; // thread audio
 
     std::array<Rack, spec::kNumChannels> preRacks, postRacks;

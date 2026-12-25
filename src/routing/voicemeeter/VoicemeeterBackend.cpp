@@ -19,6 +19,8 @@ constexpr auto kWriteHoldOff    = 250ms; // délai pendant lequel l'API peut rel
 constexpr auto kAudioTimeout    = 1500ms;
 constexpr auto kTimingPeriod    = 500ms; // les délais et tampons changent rarement
 constexpr auto kRestartDelay    = 200ms; // regroupe plusieurs réglages en une seule relance du moteur
+constexpr auto kDeviceHoldOff   = 1500ms; // le temps que Voicemeeter ouvre une autre carte et annonce son nom
+constexpr size_t kMmeNameLength = 31;    // Windows coupe là les noms des périphériques MME
 constexpr const char* kEngine   = "Voicemeeter";
 constexpr const char* kLicenseNotice =
     "La licence est gérée par Voicemeeter (donationware). Son API ne communique pas l'état d'activation : "
@@ -33,6 +35,7 @@ std::string delayName (int b) { return "Option.delay[" + std::to_string (b) + "]
 std::string eqDelayName (int b, int channel) { return busName (b, "EQ.channel[") + std::to_string (channel) + "].Delay"; }
 std::string bufferName (size_t driver) { return std::string ("Option.buffer.") + kDriverIds[driver]; }
 constexpr const char* kExclusiveName = "Option.mode.exclusif";
+constexpr const char* kSwiftName     = "Option.mode.swift";
 
 // L'API prend des char* non const mais ne les modifie pas.
 char* arg (const std::string& s) { return const_cast<char*> (s.c_str()); }
@@ -54,6 +57,15 @@ float readFloat (const vmr::Functions& api, const std::string& name, float fallb
 {
     float value = 0.0f;
     return api.getParameterFloat (arg (name), &value) == 0 ? value : fallback;
+}
+
+std::string deviceId (size_t driver, const std::string& name) { return std::string (kDriverIds[driver]) + ":" + name; }
+
+// Un même périphérique porte le même nom par WDM et par MME, sauf que MME le coupe.
+bool sameCard (const std::string& a, const std::string& b)
+{
+    const auto cutFrom = [] (const std::string& cut, const std::string& whole) { return whole.starts_with (cut) && utf8ToUtf16 (cut).size() == kMmeNameLength; };
+    return a == b || cutFrom (a, b) || cutFrom (b, a);
 }
 
 std::string milliseconds (double ms)
@@ -203,6 +215,34 @@ void VoicemeeterBackend::setTiming (const EngineTiming& wanted)
     }
     if (t.exclusiveInput != wanted.exclusiveInput)
         pendingOptions[kExclusiveName] = (t.exclusiveInput = wanted.exclusiveInput) ? 1.0f : 0.0f;
+    if (t.swiftInput != wanted.swiftInput)
+        pendingOptions[kSwiftName] = (t.swiftInput = wanted.swiftInput) ? 1.0f : 0.0f;
+}
+
+EngineDevices VoicemeeterBackend::devicesInUse() const
+{
+    const std::scoped_lock lock (mutex);
+    return used;
+}
+
+void VoicemeeterBackend::selectDriver (bool isInput, int index, AudioDriver driver)
+{
+    const std::scoped_lock lock (mutex);
+    const auto* edition = layout.load();
+    const auto i        = (size_t) index;
+    if (edition == nullptr || ! (isInput ? edition->hasStrip (i) : edition->hasBus (i)))
+        return;
+    auto& path    = isInput ? used.inputs[i] : used.outputs[i];
+    const auto id = path.choice (driver);
+    if (id.empty() || path.driver == driver)
+        return;
+    const auto name = id.substr (id.find (':') + 1);
+    pendingDevices[(isInput ? stripName (edition->strip[i], "") : busName (edition->bus[i], "")) + "device." + kDriverIds[(size_t) driver]] = name;
+    (isInput ? inputPicked[i] : outputPicked[i]) = id;
+    // Un choix enregistré par la console serait réappliqué au prochain démarrage : il suit.
+    if (auto& saved = isInput ? assigned.inputs[i] : assigned.outputs[i]; ! saved.empty())
+        saved = id;
+    path = findPath (isInput, i, name);
 }
 
 bool VoicemeeterBackend::repair (RepairAction action)
@@ -262,9 +302,10 @@ std::vector<DiagnosticItem> VoicemeeterBackend::diagnose()
         ? DiagnosticItem { ok, "Périphériques virtuels", "Présents dans Windows." }
         : DiagnosticItem { warning, "Périphériques virtuels", "Introuvables dans Windows. Redémarrez l'ordinateur après l'installation de Voicemeeter." });
 
-    items.push_back (a1Device.empty()
+    const auto& a1 = used.outputs[A1];
+    items.push_back (a1.name.empty()
         ? DiagnosticItem { error, "Sortie A1", "Aucun périphérique choisi. A1 donne l'horloge : sans lui, Voicemeeter ne traite aucun son.", RepairAction::showEngine }
-        : DiagnosticItem { ok, "Sortie A1", a1Device });
+        : DiagnosticItem { ok, "Sortie A1", a1.name + (a1.driver ? std::string (", par ") + kDriverNames[(size_t) *a1.driver] : "") + "." });
 
     if (! audioProblem.empty())
         items.push_back ({ error, "Flux audio", audioProblem, RepairAction::restartAudioEngine });
@@ -281,8 +322,11 @@ std::vector<DiagnosticItem> VoicemeeterBackend::diagnose()
             if (const float ms = knownTiming->busDelayMs (b); ms > 0.0f)
                 delays += (delays.empty() ? "" : ", ") + std::string (kBusNames[(size_t) b]) + " " + milliseconds (ms);
         const double block = blockMs (s);
+        const auto slow    = [] (const DevicePath& path) { return path.driver == AudioDriver::mme; };
         if (! delays.empty())
             items.push_back ({ warning, "Retard du son", "Voicemeeter retarde exprès ses sorties : " + delays + ". Remettez ces délais à zéro si vous vous entendez en retard.", RepairAction::openTimingSettings });
+        else if (std::any_of (used.inputs.begin(), used.inputs.end(), slow) || std::any_of (used.outputs.begin(), used.outputs.end(), slow))
+            items.push_back ({ warning, "Retard du son", "Un micro ou une sortie passe par MME, le pilote le plus lent. WDM ou KS réduisent le retour de votre voix.", RepairAction::openTimingSettings });
         else if (block > 25.0)
             items.push_back ({ warning, "Retard du son", "Aucun délai ajouté, mais le tampon est long : " + milliseconds (block) + ". Un tampon plus court réduit le retard.", RepairAction::openTimingSettings });
         else
@@ -385,6 +429,7 @@ void VoicemeeterBackend::run (std::stop_token token)
         }
         flushWrites();
         updateRealtime();
+        readDevicesInUse();
         readTiming();
         pollLevels();
         superviseAudio();
@@ -429,6 +474,7 @@ bool VoicemeeterBackend::connect()
     updateRealtime();
     readDevices();
     lastTimingRead = {};
+    readDevicesInUse();
     readTiming();
     startAudio();
     setStatus (RouterState::connectedNoAudio, "Connecté, en attente du flux audio.");
@@ -471,7 +517,9 @@ void VoicemeeterBackend::disconnect (RouterState state, std::string message)
         audioProblem.clear();
         pendingFloats.clear(); // à la reconnexion, Voicemeeter fait foi
         pendingOptions.clear();
+        pendingDevices.clear();
         knownTiming.reset();
+        used = {};
     }
     restartAt.reset();
     setStatus (state, std::move (message));
@@ -542,6 +590,9 @@ void VoicemeeterBackend::flushWrites()
         const std::scoped_lock lock (mutex);
         floats.swap (pendingFloats);
         options.swap (pendingOptions);
+        strings.swap (pendingDevices);
+        if (! strings.empty())
+            lastDeviceWrite = Clock::now();
         // Identifiant d'un périphérique : « api:nom », ex. « wdm:Haut-parleurs (Realtek) ». Un choix fait pour
         // une entrée que cette édition n'a pas attend son retour : chez Banana, Strip[3] est déjà VAIO.
         const auto assign = [&strings] (const std::string& prefix, const std::string& id)
@@ -569,7 +620,7 @@ void VoicemeeterBackend::flushWrites()
     {
         api->setParameterFloat (arg (name), value);
         lastTimingWrite = now;
-        if (name.starts_with ("Option.buffer") || name == kExclusiveName)
+        if (name.starts_with ("Option.buffer") || name == kExclusiveName || name == kSwiftName)
             restartAt = now + kRestartDelay;
     }
     for (const auto& [name, value] : strings)
@@ -644,28 +695,11 @@ void VoicemeeterBackend::readTiming()
     for (size_t d = 0; d < t.buffers.size(); ++d)
         t.buffers[d] = (int) std::lround (readFloat (*api, bufferName (d), (float) EngineTiming::kUnknownBuffer));
     t.exclusiveInput = readFloat (*api, kExclusiveName, 0.0f) > 0.5f;
+    t.swiftInput     = readFloat (*api, kSwiftName, 0.0f) > 0.5f;
 
     const std::scoped_lock lock (mutex);
     if (! pendingOptions.empty()) // réglé pendant la lecture : la prochaine en tiendra compte
         return;
-    // L'API donne le nom du périphérique de A1, pas son pilote. S'il existe sous plusieurs pilotes, la
-    // taille de bloc départage ; sinon on ne prétend pas savoir.
-    int candidates = 0;
-    for (const bool byBlock : { false, true })
-    {
-        candidates = 0;
-        for (size_t d = 0; d < t.buffers.size(); ++d)
-            if (std::any_of (deviceList.begin(), deviceList.end(), [&] (const AudioDevice& device) { return ! device.isInput && device.id == std::string (kDriverIds[d]) + ":" + a1Device; })
-                && (! byBlock || t.buffers[d] == audioBlock.load()))
-            {
-                ++candidates;
-                t.mainDriver = (AudioDriver) d;
-            }
-        if (candidates == 1)
-            break;
-    }
-    if (candidates != 1)
-        t.mainDriver.reset();
     knownTiming = t;
 }
 
@@ -690,11 +724,83 @@ void VoicemeeterBackend::readDevices()
     };
     enumerate (true, api->inputGetDeviceNumber(), api->inputGetDeviceDescW);
     enumerate (false, api->outputGetDeviceNumber(), api->outputGetDeviceDescW);
-    const auto a1 = readString (*api, "Bus[0].device.name");
 
     const std::scoped_lock lock (mutex);
     deviceList = std::move (found);
-    a1Device   = a1;
+}
+
+void VoicemeeterBackend::readDevicesInUse()
+{
+    // Au même rythme que les délais, qui sont lus juste après.
+    const auto now = Clock::now();
+    if (now - lastTimingRead < kTimingPeriod || now - lastDeviceWrite < kDeviceHoldOff)
+        return;
+    const auto& edition = *layout.load();
+    std::array<std::string, kNumHardwareStrips> inputs;
+    std::array<std::string, kNumHardwareBuses> outputs;
+    for (size_t i = 0; i < inputs.size(); ++i)
+        if (edition.hasStrip (i))
+            inputs[i] = readString (*api, stripName (edition.strip[i], "device.name"));
+    for (size_t b = 0; b < outputs.size(); ++b)
+        if (edition.hasBus (b))
+            outputs[b] = readString (*api, busName (edition.bus[b], "device.name"));
+
+    const std::scoped_lock lock (mutex);
+    if (! pendingDevices.empty()) // choisi pendant la lecture
+        return;
+    for (size_t i = 0; i < inputs.size(); ++i)
+        used.inputs[i] = findPath (true, i, inputs[i]);
+    for (size_t b = 0; b < outputs.size(); ++b)
+        used.outputs[b] = findPath (false, b, outputs[b]);
+}
+
+// L'API donne le nom du périphérique en service, pas son pilote. On le déduit de la liste des périphériques ; si
+// le nom existe sous plusieurs pilotes, de ce qui a été choisi ici ou, pour A1, de la taille des blocs. Sinon on
+// ne prétend pas savoir.
+DevicePath VoicemeeterBackend::findPath (bool isInput, size_t index, const std::string& name) const
+{
+    DevicePath path;
+    path.name = name;
+    if (name.empty())
+        return path;
+
+    std::vector<AudioDriver> candidates;
+    for (size_t d = 0; d < path.choices.size(); ++d)
+    {
+        const auto exact = deviceId (d, name), prefix = deviceId (d, {});
+        int similar = 0;
+        for (const auto& device : deviceList)
+        {
+            if (device.isInput != isInput || ! device.id.starts_with (prefix))
+                continue;
+            if (device.id == exact)
+            {
+                candidates.push_back ((AudioDriver) d);
+                path.choices[d] = exact;
+                similar = 1;
+                break;
+            }
+            if (sameCard (device.id.substr (prefix.size()), name))
+            {
+                path.choices[d] = device.id;
+                ++similar;
+            }
+        }
+        if (similar > 1) // deux cartes jumelles, aux noms coupés : impossible de choisir pour l'utilisateur
+            path.choices[d].clear();
+    }
+    if (candidates.size() > 1)
+    {
+        const auto& picked = isInput ? inputPicked[index] : outputPicked[index];
+        const auto isPicked = [&] (AudioDriver d) { return picked == deviceId ((size_t) d, name); };
+        if (std::any_of (candidates.begin(), candidates.end(), isPicked))
+            std::erase_if (candidates, [&] (AudioDriver d) { return ! isPicked (d); });
+        else if (! isInput && index == A1 && knownTiming)
+            std::erase_if (candidates, [&] (AudioDriver d) { return knownTiming->buffers[(size_t) d] != audioBlock.load(); });
+    }
+    if (candidates.size() == 1)
+        path.driver = candidates.front();
+    return path;
 }
 
 void VoicemeeterBackend::pollLevels()

@@ -4,7 +4,6 @@
 
 #include <algorithm>
 #include <cmath>
-#include <cstring>
 #include <functional>
 #include <utility>
 
@@ -79,13 +78,18 @@ Long C1202_VMR_CALL setFloat (char* name, float v)
 Long C1202_VMR_CALL getString (char* name, char16_t* out)
 {
     const std::scoped_lock lock (self().mutex);
-    copyText (std::strcmp (name, "Bus[0].device.name") == 0 ? self().a1Device.c_str() : "", out);
+    const auto it = self().deviceNames.find (name);
+    copyText (it != self().deviceNames.end() ? it->second.c_str() : "", out);
     return 0;
 }
 Long C1202_VMR_CALL setString (char* name, char16_t* text)
 {
     const std::scoped_lock lock (self().mutex);
-    self().strings[name] = utf16ToUtf8 (text);
+    const std::string parameter = name, value = utf16ToUtf8 (text);
+    self().strings[parameter] = value;
+    // « Bus[0].device.wdm » choisit la carte ; l'API n'en redonne que le nom, sans le pilote.
+    if (const auto at = parameter.find (".device."); at != std::string::npos)
+        self().deviceNames[parameter.substr (0, at) + ".device.name"] = value;
     return 0;
 }
 Long C1202_VMR_CALL getLevel (Long type, Long channel, float* v)
@@ -93,9 +97,19 @@ Long C1202_VMR_CALL getLevel (Long type, Long channel, float* v)
     *v = type == vmr::levelOutput && channel == 40 ? 0.5f : 0.0f; // B1 gauche
     return 0;
 }
-Long C1202_VMR_CALL oneDevice() { return 1; }
-Long C1202_VMR_CALL outputDevice (Long, Long* type, char16_t* name, char16_t* id) { *type = 3; copyText ("Voicemeeter Input (été)", name); copyText ("", id); return 0; }
-Long C1202_VMR_CALL inputDevice (Long, Long* type, char16_t* name, char16_t* id) { *type = 3; copyText ("Micro USB", name); copyText ("", id); return 0; }
+Long describe (const FakeVoicemeeter::Devices& devices, Long index, Long* type, char16_t* name, char16_t* id)
+{
+    if (index < 0 || (size_t) index >= devices.size())
+        return -1;
+    *type = devices[(size_t) index].first;
+    copyText (devices[(size_t) index].second.c_str(), name);
+    copyText ("", id);
+    return 0;
+}
+Long C1202_VMR_CALL outputCount() { return (Long) self().outputDevices.size(); }
+Long C1202_VMR_CALL outputDevice (Long i, Long* type, char16_t* name, char16_t* id) { return describe (self().outputDevices, i, type, name, id); }
+Long C1202_VMR_CALL inputCount() { return (Long) self().inputDevices.size(); }
+Long C1202_VMR_CALL inputDevice (Long i, Long* type, char16_t* name, char16_t* id) { return describe (self().inputDevices, i, type, name, id); }
 Long C1202_VMR_CALL callbackRegister (Long mode, vmr::AudioCallback cb, void* user, char client[64])
 {
     auto& f = self();
@@ -127,7 +141,7 @@ FakeVoicemeeter::FakeVoicemeeter()
 {
     instance = this;
     functions = { login, logout, run, getType, getVersion, isDirty, getFloat, getString, setFloat, setString, getLevel,
-                  oneDevice, outputDevice, oneDevice, inputDevice, callbackRegister, callbackStart, callbackStop, callbackUnregister };
+                  outputCount, outputDevice, inputCount, inputDevice, callbackRegister, callbackStart, callbackStop, callbackUnregister };
     addParameters (vmr::editionPotato);
 }
 
@@ -162,6 +176,7 @@ void FakeVoicemeeter::addParameters (int whichEdition)
     add ("Option.buffer.ks", 512.0f);
     add ("Option.buffer.asio", 0.0f);
     add ("Option.mode.exclusif");
+    add ("Option.mode.swift");
     add ("Command.Show");
     add ("Command.Restart");
 }
@@ -201,6 +216,13 @@ void FakeVoicemeeter::userChanges (const std::string& name, float v)
     const std::scoped_lock lock (mutex);
     parameters.at (name).value = v;
     parameters.at (name).staleReads = 0;
+    dirty = true;
+}
+
+void FakeVoicemeeter::choosesDevice (const std::string& stripOrBus, const std::string& name)
+{
+    const std::scoped_lock lock (mutex);
+    deviceNames[stripOrBus + ".device.name"] = name;
     dirty = true;
 }
 

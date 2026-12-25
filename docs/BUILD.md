@@ -37,7 +37,7 @@ Debian, Ubuntu (24.04 et suivants) :
 sudo apt install build-essential cmake ninja-build pkg-config git \
   libpipewire-0.3-dev libasound2-dev libjack-jackd2-dev \
   libfreetype-dev libfontconfig1-dev libx11-dev libxcomposite-dev libxcursor-dev \
-  libxext-dev libxinerama-dev libxrandr-dev libxrender-dev libxi-dev
+  libxext-dev libxinerama-dev libxrandr-dev libxrender-dev libxi-dev libcurl4-openssl-dev
 ```
 
 Fedora :
@@ -46,14 +46,14 @@ Fedora :
 sudo dnf install gcc-c++ cmake ninja-build pkgconf git \
   pipewire-devel alsa-lib-devel pipewire-jack-audio-connection-kit-devel \
   freetype-devel fontconfig-devel libX11-devel libXcomposite-devel libXcursor-devel \
-  libXext-devel libXinerama-devel libXrandr-devel libXrender-devel libXi-devel
+  libXext-devel libXinerama-devel libXrandr-devel libXrender-devel libXi-devel libcurl-devel
 ```
 
 Arch :
 
 ```bash
 sudo pacman -S base-devel cmake ninja git pipewire pipewire-jack alsa-lib \
-  freetype2 fontconfig libx11 libxcomposite libxcursor libxext libxinerama libxrandr libxrender libxi
+  freetype2 fontconfig libx11 libxcomposite libxcursor libxext libxinerama libxrandr libxrender libxi curl
 ```
 
 **Compilation**
@@ -65,6 +65,8 @@ ctest --test-dir build --output-on-failure      # sans écran : xvfb-run -a ctes
 ./build/src/app/Console1202_artefacts/Release/Console1202
 sudo cmake --install build --component console1202   # facultatif : /usr/local/bin/Console1202
 ```
+
+libcurl est facultative : sans elle, la recherche de profils de casque est indisponible, l'import de fichiers reste.
 
 **Pour l'utiliser** : PipeWire avec WirePlumber, par défaut sur les distributions récentes.
 
@@ -99,8 +101,8 @@ mais résiste moins bien à la charge.
 | « En attente du moteur audio » | suivre l'assistant ; il se ferme seul dès la connexion |
 | Les entrées virtuelles n'apparaissent pas (Linux) | WirePlumber est-il lancé ? `systemctl --user status wireplumber` |
 | « Les points d'insertion de Voicemeeter sont déjà pris » (Windows) | fermer l'application nommée |
-| Le son arrive en retard | Réglages > Retard et délais du son ; puis casque Bluetooth, « Écouter ce périphérique » de Windows |
+| Le son ou la voix arrive en retard | Réglages > Retour de la voix et délais > RETARD AU MINIMUM ; puis casque Bluetooth, « Écouter ce périphérique » de Windows |
 | « On n'entend pas cette platine » | suivre la raison affichée, le plus souvent allumer A1 sur sa voie |
-| Craquements | Retard et délais du son : ÉQUILIBRÉ ou SÛR ; regarder le CPU de chaque slot |
+| Craquements | Retour de la voix et délais : décocher « swift », puis ÉQUILIBRÉ ou SÛR ; regarder le CPU de chaque slot |
 | Un plugin n'apparaît pas | Réglages > Périphériques et plugins : dossiers analysés, fichiers bloqués |
 | Un plugin 32 bits | non pris en charge |

@@ -1,6 +1,7 @@
 #include "MixerColumn.h"
 
 #include "ChannelStrip.h"
+#include "LatencyPanel.h"
 #include "MediaUi.h"
 
 namespace c1202::ui
@@ -383,44 +384,82 @@ void MasterColumn::paint (juce::Graphics& g)
 }
 
 // --- Les huit bus ---------------------------------------------------------------------------
+namespace { constexpr int kDelayWidth = 42; }
+
 BusPanel::BusPanel (ConsoleController& c) : BoundPanel (c)
 {
     for (size_t b = 0; b < rows.size(); ++b)
     {
         auto& row = rows[b];
         const auto name = juce::String ("Bus ") + kBusNames[b];
-        row.name.setTooltip (name + utf8 (" : choisir son rôle"));
+        row.name.setTooltip (name + utf8 (" : choisir son rôle, régler son retard et sa correction"));
         row.name.setColour (juce::TextButton::buttonColourId, colour::section);
-        row.name.onClick = [this, b] { roleMenu (console, (int) b).showMenuAsync (juce::PopupMenu::Options().withTargetComponent (rows[b].name)); };
+        row.name.onClick = [this, b] { showMenu ((int) b); };
         row.gain = std::make_unique<Knob> (name, ValueControl::fader(), colour::knobMaster);
         row.mute = std::make_unique<LedButton> ("M", "Couper le bus " + juce::String (kBusNames[b]), colour::ledRed);
         bind (*row.gain, [b] (auto& s) -> auto& { return s.buses[b].gainDb; });
         bind (*row.mute, [b] (auto& s) -> auto& { return s.buses[b].mute; });
         addAndMakeVisible (row.name);
         addAndMakeVisible (row.meter);
+        if (b >= (size_t) kNumHardwareBuses)
+            continue;
+        row.eq = std::make_unique<LedButton> ("EQ", name + " : correction du casque", colour::ledGreen);
+        row.eq->onEdit = [this, b] (bool) { console.outputEq ((int) b).hasProfile() ? onToggleEq ((int) b) : onOpenEq ((int) b); };
+        addAndMakeVisible (*row.eq);
+        row.delay.setColour (juce::TextButton::buttonColourId, colour::section);
+        row.delay.setTooltip (utf8 ("Temps que met votre voix du micro à cette sortie, au moins. Cliquez pour le réduire."));
+        row.delay.onClick = [this] { onOpenTiming(); };
+        addAndMakeVisible (row.delay);
     }
 }
 
-juce::PopupMenu BusPanel::roleMenu (ConsoleController& console, int bus)
+void BusPanel::showMenu (int bus)
 {
     const auto& m = console.state().master;
-    const auto assign = [&console, bus] (int MasterState::* role) { return [&console, bus, role] { console.edit ([&] (ConsoleState& s) { s.master.*role = bus; }); }; };
+    const auto assign = [this, bus] (int MasterState::* role) { return [this, bus, role] { console.edit ([&] (ConsoleState& s) { s.master.*role = bus; }); }; };
     juce::PopupMenu menu;
     menu.addSectionHeader (juce::String ("Bus ") + kBusNames[(size_t) bus]);
     menu.addItem ("Sortie principale (L MIX R)", true, m.mainBus == bus, assign (&MasterState::mainBus));
     menu.addItem ("Casque (PHONES / CTRL ROOM)", true, m.monitorBus == bus, assign (&MasterState::monitorBus));
     menu.addItem ("AUX SEND", true, m.auxBus == bus, assign (&MasterState::auxBus));
-    return menu;
+    if (bus < kNumHardwareBuses)
+    {
+        menu.addSeparator();
+        menu.addItem (utf8 ("Correction du casque..."), [this, bus] { onOpenEq (bus); });
+        menu.addItem ("Retour de la voix...", [this] { onOpenTiming(); });
+    }
+    menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (rows[(size_t) bus].name));
 }
 
 void BusPanel::refresh()
 {
     BoundPanel::refresh();
     const auto& m = console.state().master;
+    const auto now = juce::Time::getMillisecondCounter();
+    const bool readDelays = now - lastDelays > 250; // change rarement
+    if (readDelays)
+        lastDelays = now;
+    const auto used = readDelays ? console.backend().devicesInUse() : EngineDevices {};
     for (size_t b = 0; b < rows.size(); ++b)
     {
         const auto bus     = (int) b;
         const bool present = console.status().layout.buses[b];
+        if (rows[b].eq != nullptr)
+        {
+            rows[b].eq->setCurrent (console.outputEq (bus).isActive());
+            rows[b].eq->setEnabled (present);
+        }
+        if (readDelays && b < (size_t) kNumHardwareBuses)
+        {
+            // Sans carte connue, le chiffre ne voudrait rien dire.
+            const bool known = present && console.status().isConnected() && (! used.outputs[b].name.empty() || bus == m.mainBus);
+            const auto ms    = known ? console.voiceDelay (bus).totalMs() : 0.0;
+            rows[b].delay.setVisible (known);
+            rows[b].delay.setButtonText (juce::String (juce::roundToInt (ms)) + " ms");
+            rows[b].delay.setColour (juce::TextButton::textColourOffId, delayColour (ms));
+            if (const int right = rows[b].meter.getX() - 5 - (known ? kDelayWidth : 0); rows[b].name.getRight() != right)
+                rows[b].name.setBounds (rows[b].name.getBounds().withRight (right));
+        }
         for (auto* child : std::initializer_list<juce::Component*> { &rows[b].name, rows[b].gain.get(), rows[b].mute.get() })
             child->setEnabled (present);
         rows[b].gain->setAlpha (present ? 1.0f : 0.35f);
@@ -440,8 +479,14 @@ void BusPanel::resized()
         auto r = area.removeFromTop (h).reduced (0, 3);
         row.meter.setBounds (r.removeFromRight (20));
         r.removeFromRight (5);
-        row.name.setBounds (r.removeFromTop (20));
-        row.mute->setBounds (r.removeFromRight (26).withSizeKeepingCentre (24, 20));
+        auto top = r.removeFromTop (20);
+        row.delay.setBounds (top.withLeft (top.getRight() - kDelayWidth + 2));
+        row.name.setBounds (row.delay.isVisible() && row.eq != nullptr ? top.withTrimmedRight (kDelayWidth) : top);
+        auto buttons = r.removeFromRight (26);
+        buttons = buttons.withSizeKeepingCentre (24, std::min (buttons.getHeight(), row.eq != nullptr ? 42 : 20));
+        row.mute->setBounds (row.eq != nullptr ? buttons.removeFromTop (buttons.getHeight() / 2 - 1) : buttons);
+        if (row.eq != nullptr)
+            row.eq->setBounds (buttons.withTrimmedTop (2));
         row.gain->setBounds (r.withSizeKeepingCentre (r.getWidth(), std::min (r.getHeight(), 64)));
     }
 }

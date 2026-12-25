@@ -26,6 +26,7 @@ public:
     void launch (int edition = vmr::editionPotato);
     void quit();
     void userChanges (const std::string& name, float value); // geste dans la fenêtre de Voicemeeter
+    void choosesDevice (const std::string& stripOrBus, const std::string& name); // « Bus[0] »
     bool has (const std::string& name); // paramètre connu de l'édition lancée
 
     // --- Observation ---
@@ -53,7 +54,10 @@ public:
     struct Parameter { float value = 0.0f, previous = 0.0f; int staleReads = 0, writes = 0; };
     std::map<std::string, Parameter> parameters;
     std::map<std::string, std::string> strings;
-    std::string a1Device = "Haut-parleurs (Périphérique audio)";
+    std::map<std::string, std::string> deviceNames { { "Bus[0].device.name", "Haut-parleurs (Périphérique audio)" } };
+    enum DeviceType { mme = 1, wdm = 3, ks = 4, asio = 5 }; // valeurs de l'API
+    using Devices = std::vector<std::pair<int, std::string>>;
+    Devices inputDevices { { wdm, "Micro USB" } }, outputDevices { { wdm, "Voicemeeter Input (été)" } }; // à poser avant launch()
     bool dirty = false;
     vmr::AudioCallback callback = nullptr;
     void* callbackUser = nullptr;

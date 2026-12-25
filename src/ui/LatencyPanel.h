@@ -5,22 +5,36 @@
 namespace c1202::ui
 {
 juce::String formatMs (double ms);     // « 10.7 ms », « 511 ms »
-juce::Colour delayColour (double ms);  // vert : on ne l'entend pas ; jaune ; rouge : gênant pour jouer
+juce::Colour delayColour (double ms);  // vert : on ne l'entend pas ; jaune ; rouge : gênant pour parler ou jouer
 
-// Tout ce qui retarde le son et que le moteur audio laisse régler : délai de chaque sortie, taille des
-// tampons. En haut, le retard qui en résulte ; en bas, la prochaine chose à essayer.
+// Le temps que met votre voix à revenir dans le casque, et tout ce qui permet de le raccourcir : délai et pilote de
+// chaque sortie, pilote de chaque micro, taille des tampons. En bas, la prochaine chose à essayer.
 class LatencyPanel final : public juce::Component, private juce::Timer
 {
 public:
-    explicit LatencyPanel (ConsoleController&);
+    LatencyPanel (ConsoleController&, std::function<void()> onDriverChanged);
     void resized() override;
     void paint (juce::Graphics&) override;
 
 private:
+    struct Device
+    {
+        juce::Label name, card;
+        juce::ComboBox driver;
+        bool shown = false;
+    };
+    struct Output : Device
+    {
+        std::unique_ptr<SendBar> delay;
+        juce::Label total;
+    };
+
     void timerCallback() override { refresh(); }
     void refresh();
+    void fillDevice (Device&, const DevicePath&);
     void fillBuffers (size_t driver, int current, double sampleRate);
-    juce::String advice (const EngineTiming&, const ConsoleController::OutputDelay&) const;
+    int preferredHeight() const;
+    juce::String advice (const EngineTiming&, const EngineDevices&, int slowest) const;
     template <typename Change> void change (Change&& edit)
     {
         if (auto t = console.backend().timing())
@@ -34,15 +48,17 @@ private:
     static constexpr std::array<int, 3> kPresets { 128, 256, 512 };
 
     ConsoleController& console;
-    std::array<std::unique_ptr<SendBar>, kNumHardwareBuses> delays;
-    std::array<juce::Label, kNumHardwareBuses> notes;
-    juce::TextButton removeDelays { utf8 ("SUPPRIMER LES DÉLAIS") };
+    const std::function<void()> onDriverChanged;
+    juce::Label total, breakdown, hiddenDelays, hint;
+    juce::TextButton minimise { "RETARD AU MINIMUM" }, removeDelays { utf8 ("SUPPRIMER LES DÉLAIS") };
+    std::array<Output, kNumHardwareBuses> outputs;
+    std::array<Device, kNumHardwareStrips> inputs;
     std::array<juce::TextButton, kPresets.size()> presets;
     std::array<juce::ComboBox, kDriverNames.size()> buffers;
     std::array<juce::Label, kDriverNames.size()> driverLabels;
-    juce::ToggleButton exclusive { utf8 ("Entrées WDM en mode exclusif : plus rapide, mais réservées à Voicemeeter") };
-    juce::Label total, breakdown, hiddenDelays, hint;
-    juce::Rectangle<int> delayTitle, bufferTitle;
+    juce::ToggleButton swift { utf8 ("Micros WDM au plus court (mode « swift ») : à décocher si le micro craque") };
+    juce::ToggleButton exclusive { utf8 ("Micros WDM en mode exclusif : aussi rapide, mais réservés à Voicemeeter") };
+    juce::Rectangle<int> outputTitle, inputTitle, bufferTitle;
     bool adjustable = false;
 };
 } // namespace c1202::ui

@@ -119,6 +119,22 @@ public:
     };
     OutputDelay outputDelay() const;
 
+    // Temps que met votre voix, au moins, du micro à la sortie A1..A5 où vous vous écoutez : un tampon pour le
+    // micro, un pour la sortie, le délai ajouté exprès et les effets.
+    struct VoiceDelay
+    {
+        double addedMs = 0.0, micMs = 0.0, outputMs = 0.0, effectsMs = 0.0;
+        double totalMs() const noexcept { return addedMs + micMs + outputMs + effectsMs; }
+    };
+    VoiceDelay voiceDelay (int bus) const;
+    // Tout ce qui raccourcit ce retour : aucun délai, tampons et entrées WDM au plus court, WDM au lieu de MME.
+    void minimiseDelay();
+
+    // Correction du casque ou des enceintes, par sortie A1..A5. Propre à la machine, comme les périphériques :
+    // changer de scène n'y touche pas.
+    const EqSettings& outputEq (int bus) const { return eqs[(size_t) bus]; }
+    void setOutputEq (int bus, EqSettings);
+
 private:
     struct LiveSlot
     {
@@ -143,6 +159,7 @@ private:
     IAudioRouterBackend& router;
     IPluginLoader& loader;
     ConsoleState current = ConsoleState::makeDefault();
+    ConsoleEngine::OutputEqs eqs {};
     std::optional<std::array<bool, kNumBuses>> mutesBefore; // présents pendant l'urgence seulement
 
     std::array<LiveRack, spec::kNumChannels> preSlots, postSlots;

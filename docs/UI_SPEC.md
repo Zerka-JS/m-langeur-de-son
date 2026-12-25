@@ -118,7 +118,7 @@ De haut en bas : transport, outils, pistes et ligne de temps, mixage des pistes.
 - **CASQUE** : envoie la platine dans le bus d'écoute, avant son fader.
 - **REC** : enregistre ce qui sort de L MIX R, avant son fader, dans « Sets enregistrés ».
 - **RETARD** : ce qui sépare la console de la sortie principale. Vert jusqu'à 25 ms, jaune jusqu'à 60, rouge
-  au-delà. Un clic ouvre « Retard et délais ».
+  au-delà. Un clic ouvre « Retour de la voix et délais ».
 - **On n'entend pas cette platine** : bandeau rouge sur la forme d'onde quand elle joue sans arriver à une
   sortie A, avec la raison (A1 éteint, MUTE, fader en bas, autre voie en solo...). Le bouton de sa voie rougit aussi.
 - Une platine qui joue ne se laisse pas remplacer par erreur : il faut d'abord l'arrêter.
@@ -163,15 +163,27 @@ montre « RACK VST » et les deux potards sont grisés.
 Couvre la console tant que le moteur audio n'est pas connecté : une ligne par contrôle, un bouton
 quand une action peut réparer. Il disparaît à la connexion. Un clic sur la barre d'état le rouvre.
 
-### `LatencyPanel`, « Retard et délais »
-Dans sa propre fenêtre, ouverte par Réglages, par le bouton RETARD des platines ou par le diagnostic.
-- En haut, le retard total et ses trois parts : délai, tampon, effets. SUPPRIMER LES DÉLAIS remet tout à zéro.
-- Une barre par sortie A1 à A5, de 0 à 500 ms, avec les gestes communs. Celles que l'édition n'a pas sont grisées.
+### Sorties du mixeur (`BusPanel`)
+Pour chaque bus : nom (menu : rôle, retour de la voix, correction du casque), niveau, M, mesure. Les sorties A ont aussi :
+- **N ms** : le retour de la voix jusqu'à cette sortie. Vert jusqu'à 25 ms, jaune jusqu'à 60, rouge au-delà. Un
+  clic ouvre « Retour de la voix et délais ».
+- **EQ** : allume ou éteint la correction du casque. Sans profil, il ouvre la recherche.
+
+### `LatencyPanel`, « Retour de la voix et délais »
+Dans sa propre fenêtre, ouverte par une sortie du mixeur, Réglages, le bouton RETARD des platines ou le diagnostic.
+- En haut, le retour de la voix sur la sortie la plus lente, et ses quatre parts : délai, micro, sortie, effets.
+- **RETARD AU MINIMUM** : délais à zéro, tampons à 128, micros en mode « swift », cartes MME passées en WDM.
+- Vos sorties : carte, délai de 0 à 500 ms avec les gestes communs, pilote, total. Vos micros : carte et pilote.
+  Le pilote est en jaune quand c'est MME, le plus lent.
 - Tampons : RAPIDE 128, ÉQUILIBRÉ 256, SÛR 512, ou un choix par pilote, en échantillons et en millisecondes.
-  Le pilote de A1 est signalé s'il est connu.
 - En bas, la prochaine chose à essayer, selon ce qui retarde vraiment.
 
 Sous Linux, le panneau explique que seul compte le tampon du serveur audio.
+
+### `EqPanel`, « Correction du casque »
+Une sortie A à la fois. Case pour comparer, nom du profil, courbe de 20 Hz à 20 kHz, recherche, liste des mesures
+(les plus fiables en tête). Double-clic ou UTILISER CE PROFIL : téléchargé puis appliqué. IMPORTER UN FICHIER lit un
+« ParametricEQ.txt », Equalizer APO ou REW. RETIRER LE PROFIL rend la sortie d'origine.
 
 ### Voies et bus absents
 Avec Banana, A4, A5 et B3 sont grisés partout. Les voies 4, 5 et USB portent « Interne » à la place de leur
@@ -179,7 +191,7 @@ entrée : elles servent aux platines et au studio.
 
 ### Barre d'état
 Pastille (vert : actif, jaune : connecté sans audio, rouge : absent), moteur et version, fréquence,
-bloc, retard jusqu'à la sortie principale, CPU, décrochages, et mention sur la licence Voicemeeter si la place le permet.
+bloc, retour de la voix sur la sortie principale, CPU, décrochages, et mention sur la licence Voicemeeter si la place le permet.
 
 ## Raccourcis
 

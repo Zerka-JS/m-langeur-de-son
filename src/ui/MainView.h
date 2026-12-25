@@ -3,6 +3,7 @@
 #include "ChannelStrip.h"
 #include "DiagnosticPanel.h"
 #include "DjView.h"
+#include "EqPanel.h"
 #include "LatencyPanel.h"
 #include "MasterSection.h"
 #include "MixerView.h"
@@ -27,7 +28,7 @@ namespace c1202::ui
 class MainView final : public juce::Component, private juce::Timer
 {
 public:
-    MainView (ConsoleController&, StudioController&, DjController&, PluginHost&, PluginWindows&, AppSettings&, const juce::File& djRecordings);
+    MainView (ConsoleController&, StudioController&, DjController&, PluginHost&, PluginWindows&, AppSettings&, HeadphoneLibrary&, const juce::File& djRecordings);
     ~MainView() override;
 
     void resized() override;
@@ -68,6 +69,8 @@ private:
     void showSettingsMenu();
     void openSettings();
     void openTiming();
+    void openEq (int bus); // kUnassigned : là où est le casque
+    void setOutputEq (int bus, AppSettings::OutputEq);
     void newScene();
     void openScene();
     void saveScene (bool chooseFile);
@@ -78,6 +81,7 @@ private:
     DjController& dj;
     PluginHost& host;
     AppSettings& settings;
+    HeadphoneLibrary& headphones;
 
     Theme theme;
     MixerView mixer;
@@ -92,7 +96,7 @@ private:
     juce::TextButton sceneButton, settingsButton { utf8 ("Réglages  ▾") }, mixerButton { "Mixeur" }, consoleButton { utf8 ("Console fidèle") }, rackButton { utf8 ("Rack détaillé") };
     LedButton studioButton, djButton, panicButton;
     std::unique_ptr<RackWindow> rackWindow;
-    std::unique_ptr<juce::DocumentWindow> settingsWindow, timingWindow;
+    std::unique_ptr<juce::DocumentWindow> settingsWindow, timingWindow, eqWindow;
     std::unique_ptr<juce::FileChooser> chooser;
     juce::TooltipWindow tooltips { this, 600 };
     juce::File sceneFile;
