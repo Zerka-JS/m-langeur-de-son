@@ -149,4 +149,29 @@ TEST_CASE ("les réglages de la machine sont séparés et tolérants")
     CHECK (scene::toJson (ConsoleState::makeDefault()).find ("alsa") == std::string::npos);
 }
 
+TEST_CASE ("correction du casque : propre à la machine, relue à l'identique, tolérante")
+{
+    AppSettings a;
+    a.outputEq[A2].name = "Casque d'été (mesuré)";
+    auto& eq = a.outputEq[A2].eq;
+    eq.on = true;
+    eq.preampDb = -6.3f;
+    for (int t = 0; t < EqBand::kNumTypes; ++t)
+        REQUIRE (eq.addBand ({ (EqBand::Type) t, 100.0f * (float) (t + 1), -3.5f + (float) t, 0.7f }));
+    const auto b = AppSettings::fromJson (a.toJson());
+    CHECK (b.outputEq[A2].eq == eq);
+    CHECK (b.outputEq[A2].name == a.outputEq[A2].name);
+    CHECK_FALSE (b.outputEq[A1].eq.hasProfile());
+    CHECK_FALSE (AppSettings::fromJson ("{}").outputEq[A2].eq.hasProfile()); // réglages d'avant la correction
+
+    // Valeurs folles ou d'un autre type : ramenées dans leur plage, ou ignorées.
+    const auto odd = AppSettings::fromJson (R"({"outputEq":{"A1":{"name":3,"on":true,"preampDb":900,"bands":[{"type":"peak","hz":1e9,"gainDb":-400,"q":0},{"type":"?"},7,{"type":"notch"}]},"A3":[]}})");
+    REQUIRE (odd.outputEq[A1].eq.numBands == 2);
+    CHECK (odd.outputEq[A1].eq.preampDb == 12.0f);
+    CHECK (odd.outputEq[A1].eq.bands[0].hz == 24000.0f);
+    CHECK (odd.outputEq[A1].eq.bands[0].gainDb == -30.0f);
+    CHECK (odd.outputEq[A1].eq.bands[0].q == 0.05f);
+    CHECK (odd.outputEq[A1].eq.bands[1].type == EqBand::Type::notch);
+}
+
 TEST_SUITE_END();

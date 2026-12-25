@@ -4,6 +4,7 @@
 
 #include "core/media/AudioData.h"
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 

@@ -89,14 +89,14 @@ void MainView::StatusBar::paint (juce::Graphics& g)
     juce::String figures;
     if (s.state == RouterState::running)
     {
-        const auto latency = console.engine().latency().total();
-        figures << juce::String (s.sampleRate / 1000.0, 1) << " kHz  /  " << s.blockSize << utf8 ("  ·  effets ")
-                << juce::String (1000.0 * latency / std::max (1.0, s.sampleRate), 1) << utf8 (" ms  ·  CPU ")
+        const auto delay = console.voiceDelay (console.state().master.mainBus);
+        figures << juce::String (s.sampleRate / 1000.0, 1) << " kHz  /  " << s.blockSize << "  " << utf8 ("·  retour de la voix ") << formatMs (delay.totalMs())
+                << (delay.effectsMs > 0.0 ? " (effets " + juce::String (delay.effectsMs, 1) + ")" : juce::String()) << utf8 ("  ·  CPU ")
                 << juce::String (console.engine().cpuLoad() * 100.0f, 1) << utf8 (" %  ·  décrochages ") << juce::String (s.xruns);
     }
     g.setFont (font (12.5f));
     g.setColour (colour::silkscreen);
-    g.drawText (figures, area.removeFromRight (360), juce::Justification::centredRight);
+    g.drawText (figures, area.removeFromRight (540), juce::Justification::centredRight);
     g.setColour (colour::dim);
     if (! s.licenseNotice.empty() && getWidth() > 1100)
         text << utf8 ("  ·  ") << utf8 (s.licenseNotice);
@@ -104,8 +104,8 @@ void MainView::StatusBar::paint (juce::Graphics& g)
 }
 
 // --- Vue principale -------------------------------------------------------------------------
-MainView::MainView (ConsoleController& c, StudioController& st, DjController& d, PluginHost& h, PluginWindows& w, AppSettings& s, const juce::File& djRecordings)
-    : console (c), studio (st), dj (d), host (h), settings (s), mixer (c, h, w), studioView (c, st, s), djView (c, d, djRecordings), sideMixer (c, st, d), rack (c, h, w),
+MainView::MainView (ConsoleController& c, StudioController& st, DjController& d, PluginHost& h, PluginWindows& w, AppSettings& s, HeadphoneLibrary& hl, const juce::File& djRecordings)
+    : console (c), studio (st), dj (d), host (h), settings (s), headphones (hl), mixer (c, h, w), studioView (c, st, s), djView (c, d, djRecordings), sideMixer (c, st, d), rack (c, h, w),
       statusBar (c), diagnostic (c),
       studioButton ("STUDIO", utf8 ("Pistes, enregistrement et mixage. Le mélangeur reste sur le côté ; un second clic revient au mixeur."), colour::ledYellow),
       djButton ("PLATINES DJ", utf8 ("Deux platines pour mixer vos morceaux. Le mélangeur reste sur le côté ; un second clic revient au mixeur."), juce::Colour (0xffff8d3f)),
@@ -124,6 +124,16 @@ MainView::MainView (ConsoleController& c, StudioController& st, DjController& d,
     surface.addAll();
     mixer.onOpenRack       = [this] (RackId id) { openRack (id); };
     mixer.onReloadPlugins  = [this] { reloadPlugins(); };
+    mixer.onOpenTiming     = [this] { openTiming(); };
+    mixer.onOpenEq         = [this] (int bus) { openEq (bus); };
+    mixer.onToggleEq       = [this] (int bus)
+    {
+        auto eq  = settings.outputEq[(size_t) bus];
+        eq.eq.on = ! eq.eq.on;
+        setOutputEq (bus, std::move (eq));
+    };
+    for (size_t b = 0; b < settings.outputEq.size(); ++b)
+        console.setOutputEq ((int) b, settings.outputEq[b].eq);
 
     sceneButton.onClick     = [this] { showSceneMenu(); };
     settingsButton.onClick  = [this] { showSettingsMenu(); };
@@ -139,6 +149,8 @@ MainView::MainView (ConsoleController& c, StudioController& st, DjController& d,
     rack.onToggleDetached   = [this] { settings.rackDetached = ! settings.rackDetached; applyLayout(); };
     rack.onReloadPlugins    = [this] { reloadPlugins(); };
     statusBar.onClick       = [this] { diagnostic.setDismissable (console.status().isConnected()); diagnostic.setVisible (true); };
+    djView.onOpenTiming     = [this] { openTiming(); };
+    diagnostic.onOpenTiming = [this] { openTiming(); };
     statusBar.setMouseCursor (juce::MouseCursor::PointingHandCursor);
 
     for (auto* child : std::initializer_list<juce::Component*> { &sceneButton, &settingsButton, &mixerButton, &consoleButton, &studioButton, &djButton, &panicButton, &rackButton })
@@ -160,6 +172,8 @@ MainView::~MainView()
 {
     rackWindow.reset();
     settingsWindow.reset();
+    timingWindow.reset();
+    eqWindow.reset();
     juce::LookAndFeel::setDefaultLookAndFeel (nullptr);
 }
 
@@ -455,6 +469,8 @@ void MainView::showSettingsMenu()
 {
     juce::PopupMenu menu;
     menu.addItem (utf8 ("Périphériques et plugins..."), [this] { openSettings(); });
+    menu.addItem (utf8 ("Retour de la voix et délais..."), [this] { openTiming(); });
+    menu.addItem ("Correction du casque...", [this] { openEq (kUnassigned); });
     menu.addItem ("Recharger les plugins", [this] { reloadPlugins(); });
     menu.addSeparator();
     const bool pdc = console.state().latencyCompensation;
@@ -476,6 +492,49 @@ void MainView::openSettings()
     }
     settingsWindow->setVisible (true);
     settingsWindow->toFront (true);
+}
+
+void MainView::openTiming()
+{
+    if (timingWindow == nullptr)
+    {
+        timingWindow = std::make_unique<ToolWindow> (utf8 ("Retour de la voix et délais — Console 1202"), [safe = SafePointer (this)] { if (safe != nullptr) safe->timingWindow.reset(); });
+        timingWindow->setContentOwned (new LatencyPanel (console, [this]
+                                       {
+                                           settings.devices = console.backend().deviceAssignments(); // un choix enregistré garde son nouveau pilote
+                                           if (onSettingsChanged)
+                                               onSettingsChanged();
+                                       }), true);
+        timingWindow->centreWithSize (timingWindow->getWidth(), timingWindow->getHeight());
+    }
+    timingWindow->setVisible (true);
+    timingWindow->toFront (true);
+}
+
+void MainView::openEq (int bus)
+{
+    if (eqWindow == nullptr)
+    {
+        eqWindow = std::make_unique<ToolWindow> (utf8 ("Correction du casque — Console 1202"), [safe = SafePointer (this)] { if (safe != nullptr) safe->eqWindow.reset(); });
+        eqWindow->setContentOwned (new EqPanel (console, settings, headphones, [this] (int b, AppSettings::OutputEq eq) { setOutputEq (b, std::move (eq)); }), true);
+        eqWindow->centreWithSize (eqWindow->getWidth(), eqWindow->getHeight());
+    }
+    if (bus == kUnassigned)
+    {
+        const int phones = console.state().master.monitorBus;
+        bus = phones != kUnassigned && phones < kNumHardwareBuses ? phones : (int) A1;
+    }
+    static_cast<EqPanel*> (eqWindow->getContentComponent())->show (bus);
+    eqWindow->setVisible (true);
+    eqWindow->toFront (true);
+}
+
+void MainView::setOutputEq (int bus, AppSettings::OutputEq eq)
+{
+    console.setOutputEq (bus, eq.eq);
+    settings.outputEq[(size_t) bus] = std::move (eq);
+    if (onSettingsChanged)
+        onSettingsChanged();
 }
 
 void MainView::reloadPlugins()

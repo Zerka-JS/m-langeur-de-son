@@ -11,6 +11,9 @@
 #include <windows.h>
 #include <winsvc.h>
 
+#include <initializer_list>
+#include <utility>
+
 namespace c1202::vmr
 {
 namespace
@@ -118,7 +121,24 @@ std::unique_ptr<ILibrary> loadInstalledLibrary (std::string& error)
 SystemChecks runSystemChecks()
 {
     SystemChecks checks;
-    checks.installFolder = toUtf8 (findInstallFolder());
+    const auto folder    = findInstallFolder();
+    checks.installFolder = toUtf8 (folder);
+
+    // RunVoicemeeter ne dit pas si l'édition demandée est là : il ne regarde que la clé d'installation.
+    const auto anyOf = [&folder] (std::initializer_list<const wchar_t*> programs)
+    {
+        for (const auto* program : programs)
+            if (GetFileAttributesW ((folder + L"\\" + program).c_str()) != INVALID_FILE_ATTRIBUTES)
+                return true;
+        return false;
+    };
+    const bool banana = anyOf ({ L"voicemeeterpro.exe", L"voicemeeterpro_x64.exe" });
+    const bool potato = anyOf ({ L"voicemeeter8.exe", L"voicemeeter8x64.exe" });
+    if (banana || potato)
+    {
+        checks.hasBanana = banana;
+        checks.hasPotato = potato;
+    }
 
     if (auto* manager = OpenSCManagerW (nullptr, nullptr, SC_MANAGER_CONNECT))
     {

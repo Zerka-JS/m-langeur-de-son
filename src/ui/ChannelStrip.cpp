@@ -1,17 +1,21 @@
 #include "ChannelStrip.h"
 
+#include "MediaUi.h"
+
 namespace c1202::ui
 {
 namespace
 {
 juce::String prefix (int channel) { return "Voie " + juce::String (spec::kChannelNames[(size_t) channel]) + utf8 (" · "); }
 
-juce::String stripName (int strip)
+juce::String stripName (const ConsoleController& console, int strip)
 {
     static constexpr std::array<const char*, kNumVirtualStrips> virtualNames { "VAIO", "AUX", "VAIO 3" };
     if (strip < 0)
         return utf8 ("Aucune entrée");
     const auto number = utf8 ("Entrée ") + juce::String (strip + 1);
+    if (isInternalStrip (console, strip))
+        return number + utf8 (" (interne : platines et studio seulement)");
     return strip < kNumHardwareStrips ? number + utf8 (" (matérielle)") : number + " (virtuelle, " + virtualNames[(size_t) (strip - kNumHardwareStrips)] + ")";
 }
 } // namespace
@@ -140,7 +144,7 @@ juce::PopupMenu channelInputMenu (ConsoleController& console, int channel)
     {
         // Un strip n'alimente qu'une voie : choisir une entrée déjà prise échange les deux voies.
         const bool isUsb = strip != kUnassigned && strip == state.usbReturn.strip;
-        menu.addItem (stripName (strip) + (isUsb ? utf8 (" — retour USB") : juce::String()), ! isUsb, ch.strip == strip, [&console, channel, strip]
+        menu.addItem (stripName (console, strip) + (isUsb ? utf8 (" — retour USB") : juce::String()), ! isUsb, ch.strip == strip, [&console, channel, strip]
         {
             console.edit ([&] (ConsoleState& s)
             {

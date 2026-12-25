@@ -18,7 +18,8 @@ public:
     void paint (juce::Graphics&) override;
 
     std::function<void (RackId)> onOpenRack;
-    std::function<void()> onReloadPlugins;
+    std::function<void()> onReloadPlugins, onOpenTiming;
+    std::function<void (int bus)> onToggleEq, onOpenEq; // correction du casque
 
 private:
     std::vector<std::unique_ptr<MixerColumn>> columns; // celles qui défilent

@@ -11,6 +11,8 @@ target_sources(Console1202 PRIVATE
     ../ui/DjView.cpp
     ../ui/EffectList.cpp
     ../ui/EffectPicker.cpp
+    ../ui/EqPanel.cpp
+    ../ui/LatencyPanel.cpp
     ../ui/MainView.cpp
     ../ui/MasterSection.cpp
     ../ui/MediaUi.cpp
@@ -30,4 +32,5 @@ console1202_enable_warnings(Console1202)
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     include(GNUInstallDirs)
     install(TARGETS Console1202 RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR} COMPONENT console1202)
+    install(FILES ../../packaging/linux/console1202.desktop DESTINATION ${CMAKE_INSTALL_DATADIR}/applications COMPONENT console1202)
 endif()

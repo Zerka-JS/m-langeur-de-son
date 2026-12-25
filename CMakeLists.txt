@@ -28,6 +28,7 @@ add_library(console1202_core STATIC
     src/core/model/SceneSerializer.cpp
     src/core/dsp/ConsoleEngine.cpp
     src/core/dsp/MultiFx.cpp
+    src/core/dsp/ParametricEq.cpp
     src/core/dj/DjEngine.cpp
     src/core/media/AudioAnalysis.cpp
     src/core/media/DiskRecorder.cpp
@@ -40,6 +41,7 @@ add_library(console1202_core STATIC
     src/control/AppSettings.cpp
     src/control/ConsoleController.cpp
     src/control/DjController.cpp
+    src/control/HeadphoneLibrary.cpp
     src/control/MediaPool.cpp
     src/control/StudioController.cpp
     src/routing/BackendFactory.cpp

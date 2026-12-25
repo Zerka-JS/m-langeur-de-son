@@ -11,6 +11,7 @@ class DiagnosticPanel final : public juce::Component, private juce::Timer
 public:
     explicit DiagnosticPanel (ConsoleController&);
 
+    std::function<void()> onOpenTiming; // réglage des délais
     void setDismissable (bool); // ouvert à la demande, alors que tout fonctionne
     void visibilityChanged() override;
     void resized() override;

@@ -27,6 +27,9 @@ MixerView::MixerView (ConsoleController& c, PluginHost& h, PluginWindows& w) : b
         strip.addAndMakeVisible (*column);
     }
     connect (*master);
+    buses.onOpenTiming = [this] { if (onOpenTiming) onOpenTiming(); };
+    buses.onToggleEq   = [this] (int bus) { if (onToggleEq) onToggleEq (bus); };
+    buses.onOpenEq     = [this] (int bus) { if (onOpenEq) onOpenEq (bus); };
     viewport.setViewedComponent (&strip, false);
     viewport.setScrollBarsShown (false, true);
     viewport.setScrollBarThickness (10);

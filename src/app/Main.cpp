@@ -1,9 +1,12 @@
 // Point d'entrée. Options :
 //   --demo          moteur simulé, sans Voicemeeter ni serveur audio (découverte, captures d'écran)
+//   --banana        avec --demo : les voies et bus de Voicemeeter Banana
 //   --scan-plugin   usage interne : ce processus analyse un seul plugin puis se termine
 #include "core/model/SceneSerializer.h"
 #include "host/AudioFiles.h"
+#include "host/WebFetcher.h"
 #include "routing/SimulatedBackend.h"
+#include "routing/voicemeeter/VoicemeeterLayout.h"
 #include "ui/MainView.h"
 
 #include <csignal>
@@ -81,7 +84,7 @@ public:
         folder.createDirectory();
         settings = AppSettings::fromJson (settingsFile().loadFileAsString().toStdString());
 
-        backend = demo ? std::make_unique<SimulatedBackend>() : createPlatformBackend();
+        backend = demo ? std::make_unique<SimulatedBackend> (arguments.contains ("--banana") ? kBananaLayout.forRouter() : RouterLayout {}) : createPlatformBackend();
         backend->setDeviceAssignments (settings.devices);
         host       = std::make_unique<PluginHost> (folder);
         controller = std::make_unique<ConsoleController> (*backend, *host);
@@ -108,7 +111,8 @@ public:
         if (const auto session = scene::fromJson (sessionFile().loadFileAsString().toStdString()))
             controller->loadScene (*session.state, true);
 
-        view = std::make_unique<ui::MainView> (*controller, *studio, *dj, *host, pluginWindows, settings, recordings.getChildFile ("Sets DJ"));
+        headphones = std::make_unique<HeadphoneLibrary> (createWebFetcher(), folder.getChildFile ("autoeq").getChildFile ("INDEX.md").getFullPathName().toStdString());
+        view = std::make_unique<ui::MainView> (*controller, *studio, *dj, *host, pluginWindows, settings, *headphones, recordings.getChildFile ("Sets DJ"));
         view->onSettingsChanged = [this] { saveSettings(); };
         window = std::make_unique<Window> (*view);
         view->raiseRackWindow();
@@ -140,6 +144,7 @@ public:
         pluginWindows.closeAll();
         window.reset();
         view.reset();
+        headphones.reset();
         studio.reset();
         dj.reset();
         controller.reset();
@@ -245,6 +250,7 @@ private:
     std::unique_ptr<MediaPool> media;
     std::unique_ptr<DjController> dj;
     std::unique_ptr<StudioController> studio;
+    std::unique_ptr<HeadphoneLibrary> headphones;
     std::unique_ptr<ui::MainView> view;
     std::unique_ptr<Window> window;
 };

@@ -37,6 +37,8 @@ entrée du strip
 fader, mute, solo, matrice A1..B3   ← Voicemeeter, ou RouterMixEngine sous Linux
   │  processBuses()
   ├─ + retours FX, + AUX, PFL à la place de l'écoute, insert MASTER
+  ├─ captation par le studio et les platines
+  ├─ correction du casque (sorties A)
   ▼
 gain et mute du bus → carte son (A1..A5) ou micro virtuel (B1..B3)
 ```
@@ -103,29 +105,47 @@ Quand la fréquence ou la taille de bloc change, l'audio passe sans effet jusqu'
 
 | | `VoicemeeterBackend` | `PipeWireJackBackend` |
 |---|---|---|
-| Qui mixe | Voicemeeter Potato | `RouterMixEngine`, dans notre nœud |
+| Qui mixe | Voicemeeter Banana ou Potato | `RouterMixEngine`, dans notre nœud |
 | Interface | API Remote officielle (`VoicemeeterRemote64.dll`) | libpipewire, sinon libjack |
 | Périphériques virtuels | ceux de Voicemeeter | 3 sorties et 3 micros créés à la volée |
 | Fait foi à la connexion | Voicemeeter (la console s'aligne) | la console |
+| Délais et tampons (`EngineTiming`) | lus et réglés par l'API | aucun délai ; tampon fixé par le serveur |
 | Reconnexion | automatique, `Login` unique par processus | automatique, graphe entièrement recréé |
 
 La correspondance est la même partout :
 
-| Console | Strip | Sous Voicemeeter | Sous PipeWire |
-|---|---|---|---|
-| Voies 1 à 5 | 1 à 5 | Hardware Input 1-5 | entrées choisies dans Réglages |
-| Voie 6 | aucun | à affecter (clic sur le nom de la voie) | idem |
-| Voie 7/8 | 6 | Voicemeeter Input (VAIO) | « Console 1202 - Entrée virtuelle (VAIO) » |
-| Voie 9/10 | 7 | Voicemeeter AUX Input | « Console 1202 - Entrée AUX » |
-| Retour USB / 2-TRACK | 8 | VAIO3 | « Console 1202 - Entrée VAIO3 / USB » |
+| Console | Strip | Sous Potato | Sous Banana | Sous PipeWire |
+|---|---|---|---|---|
+| Voies 1 à 3 | 1 à 3 | Hardware Input 1-3 | idem | entrées choisies dans Réglages |
+| Voies 4 et 5 | 4 et 5 | Hardware Input 4-5 | **interne** | idem |
+| Voie 6 | aucun | à affecter (clic sur le nom de la voie) | idem | idem |
+| Voie 7/8 | 6 | Voicemeeter Input (VAIO) | idem | « Console 1202 - Entrée virtuelle (VAIO) » |
+| Voie 9/10 | 7 | Voicemeeter AUX Input | idem | « Console 1202 - Entrée AUX » |
+| Retour USB / 2-TRACK | 8 | VAIO3 | **interne** | « Console 1202 - Entrée VAIO3 / USB » |
+| Bus | 1 à 8 | A1–A5, B1–B3 | A1–A3, B1, B2 | A1–A5, B1–B3 |
+
+**Interne** : Banana n'a pas cette entrée, mais les platines et le studio peuvent y jouer (voir plus bas).
 
 L MIX R = A1, PHONES/CTRL ROOM = A2, AUX SEND = A3, USB OUT = B1. Ces rôles se changent dans le
 mixeur, en cliquant sur le nom d'un bus.
 
-### Voicemeeter Potato
+### Voicemeeter Banana et Potato
 
 - `Login` au démarrage, `Logout` à la fermeture, une fois chacun.
-- `VBVMR_GetVoicemeeterType` doit renvoyer 3 (Potato) ; sinon l'assistant l'explique.
+- `VBVMR_GetVoicemeeterType` donne l'édition : 2 (Banana) ou 3 (Potato). Standard est refusé, faute de
+  voies. `VoicemeeterLayout` dit où tombent, dans chacune, les voies, les bus et les canaux audio.
+- **Ce que Banana n'a pas** : la console garde ses huit voies et ses huit bus. Les voies internes sont
+  mélangées ici (`StripFader`), dans l'insert de sortie, avec leur fader, leur mute, leur solo et leurs
+  routes. Ces réglages appartiennent à la console et ne sont jamais envoyés à Voicemeeter. Les bus absents
+  sont grisés et ne mènent nulle part. `RouterStatus::layout` l'annonce au reste de l'application.
+- **Délais** : `Option.delay` (délai de chaque sortie A), délai caché dans l'égaliseur des bus,
+  `Option.buffer.*`, `Option.mode.exclusif` et `Option.mode.swift`, relus deux fois par seconde. Un tampon
+  changé est suivi d'un seul `Command.Restart` ; un délai se change sans couper le son.
+- **Cartes et pilotes** (`EngineDevices`) : l'API donne le nom de la carte de chaque entrée et sortie, pas son
+  pilote. Il est déduit de la liste des périphériques (les noms MME sont coupés à 31 caractères), de ce que la
+  console a choisi elle-même et, pour A1, de la taille des blocs. Dans le doute, il reste inconnu.
+- **Retour de la voix** (`ConsoleController::voiceDelay`) : délai de la sortie, tampon du micro le plus lent,
+  tampon de la sortie et latence des effets.
 - Les réglages sont lus et écrits par l'API. Une valeur que l'utilisateur vient de changer n'est pas
   écrasée par une lecture en retard : le fader ne « rebondit » pas.
 - L'audio passe par les inserts officiels (`VBVMR_AudioCallbackRegister`, entrées et sorties). Une
@@ -143,6 +163,16 @@ mixeur, en cliquant sur le nom d'un bus.
 - Au démarrage sans serveur, l'application demande à systemd de lancer `pipewire`, `pipewire-pulse`
   et `wireplumber`.
 - JACK seul fonctionne, mais sans entrées virtuelles visibles par les applications de bureau.
+
+## Correction du casque
+
+`HeadphoneLibrary` garde la liste d'AutoEq (8 800 mesures) une semaine sur le disque, et s'en sert plus
+longtemps sans réseau. Elle travaille sur son propre thread ; `WebFetcher` télécharge, avec WinINet sous
+Windows et libcurl sous Linux. `parseEqText` lit un profil, au plus 32 filtres, et refuse ce qu'il ne saurait pas
+rendre fidèlement. `ParametricEq` l'applique en double précision, sans latence, avec un fondu de 20 ms à chaque
+changement.
+
+Le profil dépend du casque branché : il est dans les réglages de la machine (`AppSettings`), pas dans la scène.
 
 ## Racks et latence
 
@@ -219,17 +249,17 @@ avec une explication.
 ├── src/
 │   ├── core/
 │   │   ├── model/            ConsoleSpec (console réelle), ConsoleState, SceneSerializer
-│   │   ├── dsp/              ConsoleEngine et ses invités, MultiFx (16 programmes), filtres
+│   │   ├── dsp/              ConsoleEngine et ses invités, MultiFx (16 programmes), filtres, correction du casque
 │   │   ├── media/            sons en mémoire, analyse du tempo, écriture des WAV
 │   │   ├── studio/           projet, moteur et export du studio
 │   │   ├── dj/               moteur des platines
 │   │   ├── rack/             IRackEffect, RackSlot, Rack
 │   │   └── util/             loi de fader, échanges sans verrou
-│   ├── routing/              IAudioRouterBackend, RouterMixEngine, moteur simulé
-│   │   ├── voicemeeter/      backend Windows
+│   ├── routing/              IAudioRouterBackend, RouterMixEngine, StripFader, moteur simulé
+│   │   ├── voicemeeter/      backend Windows, plan des éditions Banana et Potato
 │   │   └── linux/            backend PipeWire / JACK
-│   ├── control/              ConsoleController, StudioController, DjController, réglages de la machine
-│   ├── host/                 catalogue, analyse et chargement VST, fenêtres, lecture des fichiers audio
+│   ├── control/              ConsoleController, StudioController, DjController, réglages, profils de casque
+│   ├── host/                 catalogue, analyse et chargement VST, fenêtres, fichiers audio, téléchargement
 │   ├── ui/                   composants
 │   └── app/                  point d'entrée
 ├── tests/

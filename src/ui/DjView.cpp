@@ -1,5 +1,6 @@
 #include "DjView.h"
 
+#include "LatencyPanel.h"
 #include "core/dsp/MultiFx.h"
 #include "host/AudioFiles.h"
 
@@ -129,6 +130,16 @@ public:
         marker (g, xFor (deck.info.cue), colour::ledYellow, "CUE");
         g.setColour (colour::ledRed);
         g.fillRect (centre - 1.0f, 0.0f, 2.0f, area.getHeight());
+        if (deck.playing)
+            if (const auto reason = view.console.silenceReason (deck.destination); ! reason.empty()) // le morceau défile, mais rien ne s'entend
+            {
+                const auto banner = area.withSizeKeepingCentre (std::min (area.getWidth() - 20.0f, 640.0f), 24.0f);
+                g.setColour (juce::Colour (0xf0a02a22));
+                g.fillRoundedRectangle (banner, 4.0f);
+                g.setColour (juce::Colours::white);
+                g.setFont (font (14.0f, true));
+                g.drawFittedText (utf8 ("On n'entend pas cette platine : ") + utf8 (reason), banner.reduced (8.0f, 0.0f).toNearestInt(), juce::Justification::centred, 1, 0.7f);
+            }
         outline (g, area);
     }
 
@@ -392,7 +403,6 @@ public:
                 menu.addItem (utf8 ("± ") + juce::String (juce::roundToInt (r * 100.0)) + " %", true, std::abs (dj.deck (index).tempoRange - r) < 0.001, [this, r] { dj.setTempoRange (index, r); });
             menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (range));
         };
-        output.setTooltip (utf8 ("Voie du mélangeur où entre cette platine"));
         output.onClick = [this]
         {
             destinationMenu (view.console, dj.deck (index).destination, [this] (int to) { dj.edit (index, [to] (DjDeck& k) { k.destination = to; }); })
@@ -475,6 +485,11 @@ public:
         const auto label = [] (juce::Button& b, const juce::String& text) { if (b.getButtonText() != text) b.setButtonText (text); };
         label (bpm, formatBpm (dj.bpm (index)) + utf8 (" BPM ▾"));
         label (output, utf8 ("→ ") + destinationName (deck.destination) + utf8 (" ▾"));
+        const auto reason = deck.playing ? view.console.silenceReason (deck.destination) : std::string();
+        const auto shade  = reason.empty() ? colour::section : juce::Colour (0xffa02a22);
+        if (output.findColour (juce::TextButton::buttonColourId) != shade)
+            output.setColour (juce::TextButton::buttonColourId, shade);
+        output.setTooltip (reason.empty() ? utf8 ("Voie du mélangeur où entre cette platine") : utf8 ("On n'entend pas cette platine : ") + utf8 (reason));
         label (range, utf8 ("±") + juce::String (juce::roundToInt (deck.tempoRange * 100.0)) + utf8 (" ▾"));
         label (fxChoice, juce::String (spec::kProgramNames[(size_t) deck.effect]) + utf8 (" ▾"));
         const double percent = (deck.tempo - 1.0) * 100.0;
@@ -710,7 +725,9 @@ public:
         status.setFont (font (11.5f));
         status.setJustificationType (juce::Justification::centredLeft);
         status.setMinimumHorizontalScale (0.7f);
-        for (auto* child : std::initializer_list<juce::Component*> { &crossfader, &curve, &record, &status })
+        delay.setTooltip (utf8 ("Retard entre la console et la sortie principale. Cliquer pour régler les délais et les tampons."));
+        delay.onClick = [this] { if (view.onOpenTiming) view.onOpenTiming(); };
+        for (auto* child : std::initializer_list<juce::Component*> { &crossfader, &curve, &record, &status, &delay })
             addAndMakeVisible (child);
     }
 
@@ -732,6 +749,12 @@ public:
         crossfader.setCurrent (dj.crossfader());
         if (const juce::String text = dj.sharpCrossfader() ? "FRANC" : "DOUX"; curve.getButtonText() != text)
             curve.setButtonText (text);
+        const double late = view.console.outputDelay().totalMs();
+        if (const auto text = utf8 ("RETARD ") + formatMs (late) + utf8 ("  ·  RÉGLER"); delay.getButtonText() != text)
+        {
+            delay.setButtonText (text);
+            delay.setColour (juce::TextButton::textColourOffId, delayColour (late));
+        }
         const auto* recorder = dj.recording();
         record.setCurrent (recorder != nullptr);
         if (recorder != nullptr)
@@ -748,6 +771,7 @@ public:
         record.setBounds (top.removeFromLeft (54).reduced (1));
         top.removeFromLeft (4);
         status.setBounds (top);
+        delay.setBounds (area.removeFromTop (20).reduced (1, 0));
         auto bottom = area.removeFromBottom (34);
         curve.setBounds (bottom.removeFromRight (52).reduced (1, 6));
         crossfader.setBounds (bottom);
@@ -801,7 +825,7 @@ private:
     DjController& dj;
     std::array<Side, kNumDecks> sides;
     ValueControl crossfader;
-    juce::TextButton curve;
+    juce::TextButton curve, delay;
     LedButton record;
     juce::Label status;
     juce::String message;

@@ -15,6 +15,10 @@ juce::String formatTime (double seconds, int decimals = 1); // 3:07.4
 juce::String formatBpm (double bpm);                        // « --- » si inconnu
 
 // Où un lecteur entre dans la console.
+// Entrée que le moteur n'a pas, comme VAIO 3 sous Voicemeeter Banana : les platines et le studio peuvent
+// quand même jouer dans sa voie.
+bool isInternalStrip (const ConsoleController&, int strip);
+juce::String internalStripNote (const ConsoleController&);
 juce::String destinationName (int destination);
 juce::String customName (const ConsoleController&, int channel); // « nom » donné par l'utilisateur, précédé d'une espace ; vide sinon
 juce::PopupMenu destinationMenu (const ConsoleController&, int current, std::function<void (int)> choose);

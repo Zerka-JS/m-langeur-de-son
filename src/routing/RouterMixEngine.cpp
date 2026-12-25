@@ -20,7 +20,7 @@ RouterLevels RouterMixEngine::readLevels() noexcept
 {
     RouterLevels l;
     for (size_t s = 0; s < l.strips.size(); ++s)
-        l.strips[s] = { stripMeters[s][0].read(), stripMeters[s][1].read() };
+        l.strips[s] = faders[s].readLevel();
     for (size_t b = 0; b < l.buses.size(); ++b)
         l.buses[b] = { busMeters[b][0].read(), busMeters[b][1].read() };
     return l;
@@ -31,10 +31,8 @@ void RouterMixEngine::process (const float* const* inputs, float* const* outputs
     const ScopedNoDenormals noDenormals;
     if (sampleRate != rate.load (std::memory_order_relaxed))
     {
-        for (auto& g : stripGain) g.prepare (sampleRate);
+        for (auto& f : faders) f.prepare (sampleRate);
         for (auto& g : busGain) g.prepare (sampleRate);
-        for (auto& row : routeGain)
-            for (auto& g : row) g.prepare (sampleRate);
         rate.store (sampleRate, std::memory_order_relaxed);
     }
     lastBlock.store (numSamples, std::memory_order_relaxed);
@@ -70,43 +68,17 @@ void RouterMixEngine::processChunk (const float* const* inputs, float* const* ou
     if (console != nullptr)
         console->processStrips (stripBlock);
 
-    for (auto& bus : buses)
-        for (auto& side : bus)
-            std::fill_n (side.data(), n, 0.0f);
-
-    for (size_t s = 0; s < strips.size(); ++s)
-    {
-        stripGain[s].setTarget (audible[s] ? stripBlock.faderGain[s] : 0.0f);
-        for (int i = 0; i < n; ++i)
-        {
-            const float g = stripGain[s].next();
-            strips[s][0][(size_t) i] *= g;
-            strips[s][1][(size_t) i] *= g;
-        }
-        for (size_t side = 0; side < 2; ++side)
-            stripMeters[s][side].push (strips[s][side].data(), n);
-
-        for (size_t b = 0; b < buses.size(); ++b)
-        {
-            auto& route = routeGain[s][b];
-            route.setTarget (p.strips[s].routes[b] ? 1.0f : 0.0f);
-            if (! route.isSmoothing() && route.value() == 0.0f)
-                continue;
-            for (int i = 0; i < n; ++i)
-            {
-                const float g = route.next();
-                buses[b][0][(size_t) i] += strips[s][0][(size_t) i] * g;
-                buses[b][1][(size_t) i] += strips[s][1][(size_t) i] * g;
-            }
-        }
-    }
-
     BusBlock busBlock;
     busBlock.numSamples = n;
     busBlock.sampleRate = sr;
     for (size_t b = 0; b < buses.size(); ++b)
         for (size_t side = 0; side < 2; ++side)
+        {
+            std::fill_n (buses[b][side].data(), n, 0.0f);
             busBlock.channels[b][side] = buses[b][side].data();
+        }
+    for (size_t s = 0; s < strips.size(); ++s)
+        faders[s].mix (stripBlock.channels[s], audible[s] ? stripBlock.faderGain[s] : 0.0f, p.strips[s].routes, busBlock);
     if (console != nullptr)
         console->processBuses (busBlock);
 

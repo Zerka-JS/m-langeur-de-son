@@ -1,5 +1,8 @@
 #include "MediaPool.h"
 
+#include <algorithm>
+#include <utility>
+
 namespace c1202
 {
 MediaPool::MediaPool (AudioDecoder d) : decode (std::move (d))

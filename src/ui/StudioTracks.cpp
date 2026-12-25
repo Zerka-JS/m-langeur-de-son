@@ -36,7 +36,7 @@ juce::String recordSourceName (const ConsoleController& console, RecordSource s)
 juce::PopupMenu recordSourceMenu (const ConsoleController& console, RecordSource current, std::function<void (RecordSource)> choose)
 {
     juce::PopupMenu menu;
-    const auto add = [&] (const juce::String& text, RecordSource s) { menu.addItem (text, true, s == current, [choose, s] { choose (s); }); };
+    const auto add = [&] (const juce::String& text, RecordSource s, bool enabled = true) { menu.addItem (text, enabled, s == current, [choose, s] { choose (s); }); };
     const auto channelName = [&console] (int c)
     {
         return juce::String (spec::kChannelNames[(size_t) c]) + customName (console, c);
@@ -50,7 +50,7 @@ juce::PopupMenu recordSourceMenu (const ConsoleController& console, RecordSource
         add (utf8 ("Entrée ") + channelName (c), { Kind::input, c });
     menu.addSectionHeader (utf8 ("Mélange de la console"));
     for (int b = 0; b < kNumBuses; ++b)
-        add (busName (console, b), { Kind::bus, b });
+        add (busName (console, b), { Kind::bus, b }, console.status().layout.buses[(size_t) b]);
     return menu;
 }
 

@@ -113,7 +113,8 @@ private:
     juce::Rectangle<int> badge;
 };
 
-// Les huit bus : niveau, mute, et rôle (sortie principale, casque, AUX).
+// Les huit bus : niveau, mute, et rôle (sortie principale, casque, AUX). Pour A1..A5, aussi le retard de la voix et
+// la correction du casque.
 class BusPanel final : public BoundPanel
 {
 public:
@@ -123,16 +124,21 @@ public:
     void resized() override;
     void paint (juce::Graphics&) override;
 
-    static juce::PopupMenu roleMenu (ConsoleController&, int bus);
+    std::function<void()> onOpenTiming;
+    std::function<void (int bus)> onToggleEq, onOpenEq;
 
 private:
+    void showMenu (int bus);
+
     struct Row
     {
         juce::TextButton name;
         std::unique_ptr<Knob> gain;
-        std::unique_ptr<LedButton> mute;
+        std::unique_ptr<LedButton> mute, eq; // eq : A1..A5 seulement
+        juce::TextButton delay;
         LedMeter meter { 2 };
     };
     std::array<Row, kNumBuses> rows;
+    juce::uint32 lastDelays = 0;
 };
 } // namespace c1202::ui
