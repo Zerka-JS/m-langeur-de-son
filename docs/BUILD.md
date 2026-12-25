@@ -10,8 +10,8 @@ quelques minutes.
 - Windows 10 ou 11, 64 bits.
 - Visual Studio 2022 ou 2026, charge de travail « Développement Desktop en C++ ». MinGW n'est pas accepté par JUCE.
 - CMake 3.24 ou plus récent (fourni avec Visual Studio), Git.
-- Pour l'utiliser : [Voicemeeter Potato](https://vb-audio.com/Voicemeeter/potato.htm), installé
-  avec son programme officiel, puis un redémarrage du PC.
+- Pour l'utiliser : [Voicemeeter Banana](https://vb-audio.com/Voicemeeter/banana.htm) ou
+  [Potato](https://vb-audio.com/Voicemeeter/potato.htm), installé avec son programme officiel, puis un redémarrage du PC.
 
 **Compilation**, depuis « Developer PowerShell for VS » :
 
@@ -90,6 +90,7 @@ mais résiste moins bien à la charge.
 | Option | Rôle |
 |---|---|
 | `--demo` | moteur simulé, sans Voicemeeter ni serveur audio ; réglages séparés |
+| `--demo --banana` | la même chose, avec les voies et les bus de Voicemeeter Banana |
 
 ## En cas de problème
 
@@ -98,6 +99,8 @@ mais résiste moins bien à la charge.
 | « En attente du moteur audio » | suivre l'assistant ; il se ferme seul dès la connexion |
 | Les entrées virtuelles n'apparaissent pas (Linux) | WirePlumber est-il lancé ? `systemctl --user status wireplumber` |
 | « Les points d'insertion de Voicemeeter sont déjà pris » (Windows) | fermer l'application nommée |
-| Craquements | augmenter la taille de bloc ; regarder le CPU de chaque slot |
+| Le son arrive en retard | Réglages > Retard et délais du son ; puis casque Bluetooth, « Écouter ce périphérique » de Windows |
+| « On n'entend pas cette platine » | suivre la raison affichée, le plus souvent allumer A1 sur sa voie |
+| Craquements | Retard et délais du son : ÉQUILIBRÉ ou SÛR ; regarder le CPU de chaque slot |
 | Un plugin n'apparaît pas | Réglages > Périphériques et plugins : dossiers analysés, fichiers bloqués |
 | Un plugin 32 bits | non pris en charge |

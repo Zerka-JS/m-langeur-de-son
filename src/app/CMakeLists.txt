@@ -11,6 +11,7 @@ target_sources(Console1202 PRIVATE
     ../ui/DjView.cpp
     ../ui/EffectList.cpp
     ../ui/EffectPicker.cpp
+    ../ui/LatencyPanel.cpp
     ../ui/MainView.cpp
     ../ui/MasterSection.cpp
     ../ui/MediaUi.cpp

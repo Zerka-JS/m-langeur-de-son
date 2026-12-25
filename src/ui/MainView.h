@@ -3,6 +3,7 @@
 #include "ChannelStrip.h"
 #include "DiagnosticPanel.h"
 #include "DjView.h"
+#include "LatencyPanel.h"
 #include "MasterSection.h"
 #include "MixerView.h"
 #include "RackView.h"
@@ -66,6 +67,7 @@ private:
     void showSceneMenu();
     void showSettingsMenu();
     void openSettings();
+    void openTiming();
     void newScene();
     void openScene();
     void saveScene (bool chooseFile);
@@ -90,7 +92,7 @@ private:
     juce::TextButton sceneButton, settingsButton { utf8 ("Réglages  ▾") }, mixerButton { "Mixeur" }, consoleButton { utf8 ("Console fidèle") }, rackButton { utf8 ("Rack détaillé") };
     LedButton studioButton, djButton, panicButton;
     std::unique_ptr<RackWindow> rackWindow;
-    std::unique_ptr<juce::DocumentWindow> settingsWindow;
+    std::unique_ptr<juce::DocumentWindow> settingsWindow, timingWindow;
     std::unique_ptr<juce::FileChooser> chooser;
     juce::TooltipWindow tooltips { this, 600 };
     juce::File sceneFile;

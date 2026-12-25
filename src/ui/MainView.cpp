@@ -89,14 +89,14 @@ void MainView::StatusBar::paint (juce::Graphics& g)
     juce::String figures;
     if (s.state == RouterState::running)
     {
-        const auto latency = console.engine().latency().total();
-        figures << juce::String (s.sampleRate / 1000.0, 1) << " kHz  /  " << s.blockSize << utf8 ("  ·  effets ")
-                << juce::String (1000.0 * latency / std::max (1.0, s.sampleRate), 1) << utf8 (" ms  ·  CPU ")
+        const auto delay = console.outputDelay();
+        figures << juce::String (s.sampleRate / 1000.0, 1) << " kHz  /  " << s.blockSize << "  " << utf8 ("·  retard ") << formatMs (delay.totalMs())
+                << (delay.effectsMs > 0.0 ? " (effets " + juce::String (delay.effectsMs, 1) + ")" : juce::String()) << utf8 ("  ·  CPU ")
                 << juce::String (console.engine().cpuLoad() * 100.0f, 1) << utf8 (" %  ·  décrochages ") << juce::String (s.xruns);
     }
     g.setFont (font (12.5f));
     g.setColour (colour::silkscreen);
-    g.drawText (figures, area.removeFromRight (360), juce::Justification::centredRight);
+    g.drawText (figures, area.removeFromRight (430), juce::Justification::centredRight);
     g.setColour (colour::dim);
     if (! s.licenseNotice.empty() && getWidth() > 1100)
         text << utf8 ("  ·  ") << utf8 (s.licenseNotice);
@@ -139,6 +139,8 @@ MainView::MainView (ConsoleController& c, StudioController& st, DjController& d,
     rack.onToggleDetached   = [this] { settings.rackDetached = ! settings.rackDetached; applyLayout(); };
     rack.onReloadPlugins    = [this] { reloadPlugins(); };
     statusBar.onClick       = [this] { diagnostic.setDismissable (console.status().isConnected()); diagnostic.setVisible (true); };
+    djView.onOpenTiming     = [this] { openTiming(); };
+    diagnostic.onOpenTiming = [this] { openTiming(); };
     statusBar.setMouseCursor (juce::MouseCursor::PointingHandCursor);
 
     for (auto* child : std::initializer_list<juce::Component*> { &sceneButton, &settingsButton, &mixerButton, &consoleButton, &studioButton, &djButton, &panicButton, &rackButton })
@@ -160,6 +162,7 @@ MainView::~MainView()
 {
     rackWindow.reset();
     settingsWindow.reset();
+    timingWindow.reset();
     juce::LookAndFeel::setDefaultLookAndFeel (nullptr);
 }
 
@@ -455,6 +458,7 @@ void MainView::showSettingsMenu()
 {
     juce::PopupMenu menu;
     menu.addItem (utf8 ("Périphériques et plugins..."), [this] { openSettings(); });
+    menu.addItem (utf8 ("Retard et délais du son..."), [this] { openTiming(); });
     menu.addItem ("Recharger les plugins", [this] { reloadPlugins(); });
     menu.addSeparator();
     const bool pdc = console.state().latencyCompensation;
@@ -476,6 +480,18 @@ void MainView::openSettings()
     }
     settingsWindow->setVisible (true);
     settingsWindow->toFront (true);
+}
+
+void MainView::openTiming()
+{
+    if (timingWindow == nullptr)
+    {
+        timingWindow = std::make_unique<ToolWindow> (utf8 ("Retard et délais — Console 1202"), [safe = SafePointer (this)] { if (safe != nullptr) safe->timingWindow.reset(); });
+        timingWindow->setContentOwned (new LatencyPanel (console), true);
+        timingWindow->centreWithSize (timingWindow->getWidth(), timingWindow->getHeight());
+    }
+    timingWindow->setVisible (true);
+    timingWindow->toFront (true);
 }
 
 void MainView::reloadPlugins()

@@ -12,6 +12,7 @@ namespace c1202
 class SimulatedBackend final : public IAudioRouterBackend
 {
 public:
+    explicit SimulatedBackend (RouterLayout l = {}) : layout (l) { delays.buffers = { 1024, 512, 512, 0 }; delays.mainDriver = AudioDriver::wdm; }
     ~SimulatedBackend() override { stop(); }
 
     RouterCapabilities capabilities() const override { return { true, false, false }; }
@@ -32,12 +33,22 @@ public:
     std::vector<AudioDevice> devices() const override { return {}; }
     DeviceAssignments deviceAssignments() const override { return {}; }
     void setDeviceAssignments (const DeviceAssignments&) override {}
+    // Les délais ne sont que retenus ; le tampon, lui, donne vraiment la taille des blocs.
+    std::optional<EngineTiming> timing() const override { return delays; }
+    void setTiming (const EngineTiming& t) override
+    {
+        delays = t;
+        block  = std::clamp (t.buffers[(size_t) AudioDriver::wdm], EngineTiming::kMinBuffer, EngineTiming::kMaxBuffer);
+    }
     std::vector<DiagnosticItem> diagnose() override;
     bool repair (RepairAction) override { return false; }
 
 private:
     void run (std::stop_token);
 
+    const RouterLayout layout;
+    EngineTiming delays; // thread de messages
+    std::atomic<int> block { 512 };
     RouterMixEngine mix;
     std::jthread thread;
     std::atomic<bool> running { false };

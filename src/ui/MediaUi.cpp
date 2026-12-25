@@ -20,6 +20,13 @@ juce::String formatTime (double seconds, int decimals)
 
 juce::String formatBpm (double bpm) { return bpm > 0.0 ? juce::String (bpm, 1) : juce::String ("---"); }
 
+bool isInternalStrip (const ConsoleController& console, int strip) { return strip != kUnassigned && ! console.status().layout.strips[(size_t) strip]; }
+
+juce::String internalStripNote (const ConsoleController& console)
+{
+    return utf8 (console.status().engineName) + utf8 (" n'a pas cette entrée : cette voie reste libre pour les platines et le studio");
+}
+
 juce::String destinationName (int destination)
 {
     return destination == kUsbDestination ? juce::String ("USB / 2-TRACK") : "Voie " + juce::String (spec::kChannelNames[(size_t) destination]);

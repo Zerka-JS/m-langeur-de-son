@@ -12,8 +12,8 @@ chaque envoi.
 | `unit.rack` | série, parallèle, dry/wet, bypass, PDC à l'échantillon près, NaN, surcharge, modification pendant l'audio | ✓ | ✓ |
 | `unit.mix` | matrice, gains, mute, solo du moteur Linux | ✓ | ✓ |
 | `unit.engine` | gain, PAD, PAN, AUX pré/post, insert post-fader, insert USB, retours FX et leurs sorties, PFL, LINE/USB, changement de fréquence | ✓ | ✓ |
-| `unit.voicemeeter` | connexion, édition, synchronisation, inserts audio, reconnexion — avec un **faux Voicemeeter** | ✓ | ✓ |
-| `unit.controller` | qui fait foi à la connexion, scènes hors ligne, racks, effet déplacé d'une colonne à l'autre, plugins absents | ✓ | ✓ |
+| `unit.voicemeeter` | connexion, Banana et Potato, synchronisation, inserts audio, voies internes, délais et tampons, reconnexion — avec un **faux Voicemeeter** | ✓ | ✓ |
+| `unit.controller` | qui fait foi à la connexion, platine jouée à travers un faux Banana jusqu'à A1, retard affiché, scènes hors ligne, racks, effet déplacé d'une colonne à l'autre, plugins absents | ✓ | ✓ |
 | `unit.media` | lecture à vitesse variable, tempo détecté à 0,03 % près, WAV écrits et relus, fichier interrompu | ✓ | ✓ |
 | `unit.dj` | calage de la synchro, boucles, repères, CUE, scratch, égaliseur, crossfader, casque, enregistrement | ✓ | ✓ |
 | `unit.studio` | édition et annulation, fichiers de projet, lecture exacte, fondus, automation, prises recalées, export | ✓ | ✓ |
@@ -32,15 +32,16 @@ cmake --build build-tsan && ctest --test-dir build-tsan --output-on-failure
 # même chose avec -fsanitize=address,undefined
 ```
 
-## 2. Windows, avec le vrai Voicemeeter Potato
+## 2. Windows, avec un vrai Voicemeeter
 
-**À faire avant toute diffusion** : ces points n'ont été vérifiés qu'avec le faux Voicemeeter.
+**À faire avant toute diffusion**, avec Banana puis avec Potato : ces points n'ont été vérifiés qu'avec le
+faux Voicemeeter.
 
 | # | Action | Résultat attendu |
 |---|---|---|
 | W1 | Lancer sans Voicemeeter installé | l'assistant propose la page officielle ; aucun plantage |
-| W2 | Installer Potato, redémarrer, lancer la console | bouton « Démarrer », puis connexion |
-| W3 | Lancer avec Banana ouvert | « mauvaise édition », en clair |
+| W2 | Installer Banana ou Potato, redémarrer, lancer la console | un bouton « Démarrer » par édition installée, puis connexion |
+| W3 | Lancer avec Voicemeeter Standard ouvert | « mauvaise édition », en clair |
 | W4 | Bouger les faders de Voicemeeter, puis ceux de la console | l'autre suit, sans à-coup ni retour en arrière |
 | W5 | Jouer de la musique vers « Voicemeeter Input » | voie 7/8 active, égaliseur audible |
 | W6 | Ajouter une réverbération en insert, puis sur FX 1 | audible ; latence affichée ; pas de craquement |
@@ -49,6 +50,11 @@ cmake --build build-tsan && ctest --test-dir build-tsan --output-on-failure
 | W9 | Laisser une autre application prendre les inserts | son nom apparaît ; reprise dès qu'elle les rend |
 | W10 | Fenêtre d'activation de Voicemeeter affichée | la console attend ou signale, et **n'interagit pas** avec elle |
 | W11 | Débrancher puis rebrancher la carte son A1 | l'audio reprend sans relancer la console |
+| W12 | Banana : jouer une platine dans la voie 9/10, puis 4, puis USB | on l'entend en A1 chaque fois ; fader et MUTE de la voie agissent |
+| W13 | Éteindre A1 sur la voie de la platine qui joue | bandeau rouge avec la raison ; il part quand on rallume A1 |
+| W14 | Mettre 500 ms à A1 dans System Settings, puis SUPPRIMER LES DÉLAIS | le retard s'affiche en rouge, puis disparaît, à l'oreille aussi ; System Settings montre 0 |
+| W15 | RAPIDE, puis SÛR | brève coupure, bloc de la barre d'état à 128 puis 512 ; mêmes valeurs dans System Settings |
+| W16 | Banana : SOLO sur la voie USB pendant qu'un micro est ouvert | seul le retour USB s'entend |
 
 ## 3. Linux
 

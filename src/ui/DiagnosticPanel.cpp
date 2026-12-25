@@ -8,7 +8,10 @@ juce::String actionText (RepairAction a)
 {
     switch (a)
     {
-        case RepairAction::launchEngine:            return utf8 ("Démarrer");
+        case RepairAction::launchEngine:
+        case RepairAction::launchBanana:
+        case RepairAction::launchPotato:            return utf8 ("Démarrer");
+        case RepairAction::openTimingSettings:      return utf8 ("Régler les délais");
         case RepairAction::showEngine:              return "Afficher Voicemeeter";
         case RepairAction::restartAudioEngine:      return "Relancer l'audio";
         case RepairAction::openDownloadPage:        return utf8 ("Page de téléchargement");
@@ -65,8 +68,10 @@ void DiagnosticPanel::perform (RepairAction action)
 {
     if (console.backend().repair (action))
         return;
-    if (action == RepairAction::openDownloadPage)
-        juce::URL ("https://vb-audio.com/Voicemeeter/potato.htm").launchInDefaultBrowser();
+    if (action == RepairAction::openTimingSettings && onOpenTiming)
+        onOpenTiming();
+    else if (action == RepairAction::openDownloadPage)
+        juce::URL ("https://vb-audio.com/Voicemeeter/").launchInDefaultBrowser();
     else if (action == RepairAction::openSystemSoundSettings)
     {
        #if JUCE_WINDOWS
@@ -85,15 +90,16 @@ void DiagnosticPanel::perform (RepairAction action)
 
 void DiagnosticPanel::resized()
 {
-    constexpr int kItemHeight = 62;
-    card = getLocalBounds().withSizeKeepingCentre (std::min (700, getWidth() - 40), std::min (getHeight() - 30, 130 + kItemHeight * std::max (1, (int) items.size())));
+    const int count = std::max (1, (int) items.size()), room = getHeight() - 30;
+    const int itemHeight = juce::jlimit (48, 62, (room - 130) / count);
+    card = getLocalBounds().withSizeKeepingCentre (std::min (700, getWidth() - 40), std::min (room, 130 + itemHeight * count));
     auto area = card.reduced (24, 16);
     area.removeFromTop (76);
     close.setBounds (area.removeFromBottom (28).removeFromRight (100));
     itemAreas.clear();
     for (size_t i = 0; i < items.size(); ++i)
     {
-        itemAreas.push_back (area.removeFromTop (kItemHeight));
+        itemAreas.push_back (area.removeFromTop (itemHeight));
         buttons[i]->setBounds (itemAreas.back().removeFromRight (180).withSizeKeepingCentre (180, 28));
         if (! buttons[i]->isVisible())
             itemAreas.back() = itemAreas.back().withTrimmedRight (-180);

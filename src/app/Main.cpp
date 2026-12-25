@@ -1,9 +1,11 @@
 // Point d'entrée. Options :
 //   --demo          moteur simulé, sans Voicemeeter ni serveur audio (découverte, captures d'écran)
+//   --banana        avec --demo : les voies et bus de Voicemeeter Banana
 //   --scan-plugin   usage interne : ce processus analyse un seul plugin puis se termine
 #include "core/model/SceneSerializer.h"
 #include "host/AudioFiles.h"
 #include "routing/SimulatedBackend.h"
+#include "routing/voicemeeter/VoicemeeterLayout.h"
 #include "ui/MainView.h"
 
 #include <csignal>
@@ -81,7 +83,7 @@ public:
         folder.createDirectory();
         settings = AppSettings::fromJson (settingsFile().loadFileAsString().toStdString());
 
-        backend = demo ? std::make_unique<SimulatedBackend>() : createPlatformBackend();
+        backend = demo ? std::make_unique<SimulatedBackend> (arguments.contains ("--banana") ? kBananaLayout.forRouter() : RouterLayout {}) : createPlatformBackend();
         backend->setDeviceAssignments (settings.devices);
         host       = std::make_unique<PluginHost> (folder);
         controller = std::make_unique<ConsoleController> (*backend, *host);

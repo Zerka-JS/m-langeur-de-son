@@ -5,8 +5,8 @@ xmix 1202 FX USB**, avec un rack d'effets VST2/VST3.
 
 ![Mixeur](docs/images/mixeur.png)
 
-- **Windows** : pilote [Voicemeeter Potato](https://vb-audio.com/Voicemeeter/potato.htm) par son API
-  Remote officielle. Voicemeeter doit être installé.
+- **Windows** : pilote [Voicemeeter Banana](https://vb-audio.com/Voicemeeter/banana.htm) ou
+  [Potato](https://vb-audio.com/Voicemeeter/potato.htm) par son API Remote officielle. L'un des deux doit être installé.
 - **Linux** : crée ses propres entrées et sorties virtuelles dans PipeWire, ou se replie sur JACK. Ni
   Wine, ni émulation.
 - **Même console partout** : mêmes voies, mêmes bus A1–A5 et B1–B3, mêmes scènes JSON.
@@ -15,6 +15,7 @@ xmix 1202 FX USB**, avec un rack d'effets VST2/VST3.
 - **Studio** : pistes, clips, enregistrement, automation et export, à la manière d'un Cubase simplifié.
 - **Platines DJ** : deux platines avec tempo détecté, synchro, boucles, repères et effets, à la manière
   de Virtual DJ.
+- **Retard du son réglable** : délai de chaque sortie et taille des tampons de Voicemeeter, sans quitter la console.
 - **Le mélangeur toujours là** : à côté du studio et des platines, il reste affiché avec son bouton
   COUPER TOUT. Changer de vue n'arrête rien de ce qui joue.
 
@@ -31,6 +32,14 @@ console. Chaque piste arrive dans la voie du mélangeur de votre choix et profit
 
 Choisissez un morceau dans la liste, bouton A ou B, puis PLAY. SYNC cale son tempo et ses temps sur
 l'autre platine.
+
+## Le son arrive en retard ?
+
+![Retard et délais](docs/images/delais.png)
+
+Le bouton RETARD des platines, ou Réglages > Retard et délais du son, montre ce qui retarde la sortie
+principale. SUPPRIMER LES DÉLAIS enlève le délai que Voicemeeter ajoute aux sorties (jusqu'à 500 ms) ;
+RAPIDE raccourcit ses tampons. Un tampon de 512 échantillons ne dure que 10,7 ms.
 
 ## Console fidèle
 
@@ -61,8 +70,8 @@ l'interface sans moteur audio : `Console1202 --demo`.
 ## État
 
 Version 0.1. Le studio et les platines sont testés avec le moteur simulé et sous Linux ; ils restent à
-essayer avec de vraies cartes son. La logique Voicemeeter est testée contre un simulateur, **pas encore contre un vrai
-Voicemeeter Potato** ; le VST2 n'a pas été compilé, faute de SDK. Le détail est dans le plan de tests.
+essayer avec de vraies cartes son. La logique Voicemeeter, Banana et Potato, est testée contre un simulateur, **pas encore
+contre un vrai Voicemeeter** ; le VST2 n'a pas été compilé, faute de SDK. Le détail est dans le plan de tests.
 
 ## Licence et marques
 

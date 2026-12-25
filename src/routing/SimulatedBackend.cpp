@@ -28,6 +28,7 @@ RouterStatus SimulatedBackend::status() const
     s.message    = "Aucun son réel : signaux de test générés en interne.";
     s.sampleRate = mix.sampleRate();
     s.blockSize  = mix.blockSize();
+    s.layout     = layout;
     return s;
 }
 
@@ -38,9 +39,8 @@ std::vector<DiagnosticItem> SimulatedBackend::diagnose()
 
 void SimulatedBackend::run (std::stop_token token)
 {
-    constexpr int kBlock = 480;
     constexpr double kRate = 48000.0;
-    std::vector<std::array<float, kBlock>> in ((size_t) RouterMixEngine::kNumInputs), out ((size_t) RouterMixEngine::kNumOutputs);
+    std::vector<std::array<float, EngineTiming::kMaxBuffer>> in ((size_t) RouterMixEngine::kNumInputs), out ((size_t) RouterMixEngine::kNumOutputs);
     std::vector<const float*> inputs;
     std::vector<float*> outputs;
     for (auto& b : in) inputs.push_back (b.data());
@@ -51,7 +51,8 @@ void SimulatedBackend::run (std::stop_token token)
     auto next = std::chrono::steady_clock::now();
     while (! token.stop_requested())
     {
-        for (int i = 0; i < kBlock; ++i)
+        const int n = block;
+        for (int i = 0; i < n; ++i)
         {
             time += 1.0 / kRate;
             for (size_t s = 0; s < phase.size(); ++s)
@@ -64,8 +65,8 @@ void SimulatedBackend::run (std::stop_token token)
                 in[s * 2][(size_t) i] = in[s * 2 + 1][(size_t) i] = x;
             }
         }
-        mix.process (inputs.data(), outputs.data(), kBlock, kRate);
-        next += std::chrono::milliseconds (10);
+        mix.process (inputs.data(), outputs.data(), n, kRate);
+        next += std::chrono::duration_cast<std::chrono::steady_clock::duration> (std::chrono::duration<double> (n / kRate));
         std::this_thread::sleep_until (next);
     }
 }

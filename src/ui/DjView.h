@@ -17,6 +17,7 @@ public:
     void refresh(); // 60 fois par seconde
     bool handleKey (const juce::KeyPress&);
     void stopRecording();
+    std::function<void()> onOpenTiming; // réglage des délais
 
     void resized() override;
     void paint (juce::Graphics&) override;

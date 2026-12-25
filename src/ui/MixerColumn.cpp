@@ -14,8 +14,10 @@ const juce::Colour kUsbTint { 0xff4db6a5 }, kFxTint { 0xffd0634f }, kMasterTint 
 
 juce::String channelPrefix (int channel) { return "Voie " + juce::String (spec::kChannelNames[(size_t) channel]) + utf8 (" · "); }
 
-juce::String inputName (int strip)
+juce::String inputName (const ConsoleController& console, int strip)
 {
+    if (isInternalStrip (console, strip))
+        return "Interne";
     static constexpr std::array<const char*, kNumVirtualStrips> virtualNames { "VAIO", "VAIO AUX", "VAIO 3" };
     return strip == kUnassigned ? utf8 ("Sans entrée") : strip < kNumHardwareStrips ? utf8 ("Entrée ") + juce::String (strip + 1) : juce::String (virtualNames[(size_t) (strip - kNumHardwareStrips)]);
 }
@@ -175,8 +177,11 @@ void ChannelColumn::refresh()
     const bool connected = state.strip != kUnassigned;
     if (! name.isBeingEdited())
         name.setText (state.name.empty() ? juce::String (spec::kChannelNames[(size_t) channel]) : utf8 (state.name), juce::dontSendNotification);
-    if (const auto text = inputName (state.strip) + utf8 (" ▾"); input.getButtonText() != text)
+    if (const auto text = inputName (console, state.strip) + utf8 (" ▾"); input.getButtonText() != text)
+    {
         input.setButtonText (text);
+        input.setTooltip (isInternalStrip (console, state.strip) ? internalStripNote (console) : utf8 ("Choisir l'entrée de cette colonne"));
+    }
     if (const float alpha = connected ? 1.0f : 0.45f; std::abs (name.getAlpha() - alpha) > 0.01f)
     {
         name.setAlpha (alpha);
@@ -240,7 +245,8 @@ void UsbColumn::refresh()
     MixerColumn::refresh();
     routes.refresh();
     const int strip = console.state().usbReturn.strip;
-    input.setText (inputName (strip), juce::dontSendNotification);
+    input.setText (inputName (console, strip), juce::dontSendNotification);
+    input.setTooltip (isInternalStrip (console, strip) ? internalStripNote (console) : juce::String());
     const auto level = strip != kUnassigned ? console.levels().strips[(size_t) strip] : StereoLevel {};
     meter.push (level.left, level.right);
 }
@@ -334,7 +340,7 @@ MasterColumn::MasterColumn (ConsoleController& c, PluginHost& h, PluginWindows& 
     {
         juce::PopupMenu menu;
         for (int b = 0; b < kNumBuses; ++b)
-            menu.addItem (juce::String ("Bus ") + kBusNames[(size_t) b], true, console.state().master.mainBus == b, [this, b] { console.edit ([&] (ConsoleState& s) { s.master.mainBus = b; }); });
+            menu.addItem (juce::String ("Bus ") + kBusNames[(size_t) b], console.status().layout.buses[(size_t) b], console.state().master.mainBus == b, [this, b] { console.edit ([&] (ConsoleState& s) { s.master.mainBus = b; }); });
         menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (output));
     };
     for (auto* child : std::initializer_list<juce::Component*> { &output, &phones, &power })
@@ -413,8 +419,12 @@ void BusPanel::refresh()
     const auto& m = console.state().master;
     for (size_t b = 0; b < rows.size(); ++b)
     {
-        const auto bus = (int) b;
-        const auto text = juce::String (kBusNames[b]) + (bus == m.mainBus ? "  MIX" : bus == m.monitorBus ? "  CASQUE" : bus == m.auxBus ? "  AUX" : b >= (size_t) kNumHardwareBuses ? "  virtuel" : "");
+        const auto bus     = (int) b;
+        const bool present = console.status().layout.buses[b];
+        for (auto* child : std::initializer_list<juce::Component*> { &rows[b].name, rows[b].gain.get(), rows[b].mute.get() })
+            child->setEnabled (present);
+        rows[b].gain->setAlpha (present ? 1.0f : 0.35f);
+        const auto text = juce::String (kBusNames[b]) + (! present ? "  absent" : bus == m.mainBus ? "  MIX" : bus == m.monitorBus ? "  CASQUE" : bus == m.auxBus ? "  AUX" : b >= (size_t) kNumHardwareBuses ? "  virtuel" : "");
         if (rows[b].name.getButtonText() != text)
             rows[b].name.setButtonText (text);
         rows[b].meter.push (console.levels().buses[b].left, console.levels().buses[b].right);

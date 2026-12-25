@@ -55,6 +55,12 @@ public:
             bind (*buttons[b], [mask, b] (auto& s) -> auto& { return mask (s)[b]; });
         }
     }
+    void refresh() override
+    {
+        BoundPanel::refresh();
+        for (size_t b = 0; b < buttons.size(); ++b) // éteints et grisés : les bus que ce moteur n'a pas
+            buttons[b]->setEnabled (console.status().layout.buses[b]);
+    }
     void resized() override
     {
         const int rows = (kNumBuses + columnCount - 1) / columnCount, w = getWidth() / columnCount, h = getHeight() / rows;
