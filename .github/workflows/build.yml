@@ -33,7 +33,9 @@ jobs:
         run: xvfb-run -a ctest --test-dir build --output-on-failure -j2
       - name: Vraie base AutoEq (Internet)
         continue-on-error: true
-        run: build/tests/console1202_host_tests --no-skip "--test-case=*AutoEq*"
+        run: | # le témoin curl distingue une panne de GitHub d'un défaut chez nous
+          curl -sSI https://raw.githubusercontent.com/jaakkopasanen/AutoEq/master/results/INDEX.md | head -n 1
+          build/tests/console1202_host_tests --no-skip "--test-case=*AutoEq*"
       - uses: actions/upload-artifact@v4
         with:
           name: console1202-linux-x86_64
@@ -52,7 +54,9 @@ jobs:
         run: ctest --test-dir build -C Release --output-on-failure -j2
       - name: Vraie base AutoEq (Internet)
         continue-on-error: true
-        run: build/tests/Release/console1202_host_tests.exe --no-skip "--test-case=*AutoEq*"
+        run: |
+          curl.exe -sSI https://raw.githubusercontent.com/jaakkopasanen/AutoEq/master/results/INDEX.md | Select-Object -First 1
+          build/tests/Release/console1202_host_tests.exe --no-skip "--test-case=*AutoEq*"
       - uses: actions/upload-artifact@v4
         with:
           name: console1202-windows-x64

@@ -11,6 +11,32 @@ class WebFetcher final : public IWebFetcher
 public:
     std::optional<std::string> get (const std::string& url, std::size_t maxBytes, std::string& error) override
     {
+        // Un serveur débordé ou limité se rétablit souvent dans la seconde : on insiste un peu.
+        for (const int pauseMs : { 500, 2000, 0 })
+        {
+            int status = 0;
+            auto text  = tryOnce (url, maxBytes, error, status);
+            if (text || pauseMs == 0 || ! (status == 429 || status >= 500))
+                return text;
+            std::unique_lock lock (mutex);
+            if (stopping.wait_for (lock, std::chrono::milliseconds (pauseMs), [this] { return cancelled.load(); }))
+                break;
+        }
+        return std::nullopt;
+    }
+
+    void cancel() override
+    {
+        const std::scoped_lock lock (mutex);
+        cancelled.store (true);
+        stopping.notify_all();
+        if (active != nullptr)
+            active->cancel();
+    }
+
+private:
+    std::optional<std::string> tryOnce (const std::string& url, std::size_t maxBytes, std::string& error, int& status)
+    {
         const auto fail = [&error] (const juce::String& text) { error = text.toStdString(); return std::nullopt; };
        #if JUCE_LINUX && JUCE_USE_CURL
         static const bool available = juce::DynamicLibrary().open ("libcurl.so.4") || juce::DynamicLibrary().open ("libcurl-gnutls.so.4");
@@ -23,7 +49,7 @@ public:
         const Current current (*this, stream);
         if (cancelled.load() || ! stream.connect (nullptr) || stream.isError())
             return fail (juce::String::fromUTF8 ("Pas de réponse : vérifiez votre connexion à Internet."));
-        if (const int status = stream.getStatusCode(); status != 200)
+        if (status = stream.getStatusCode(); status != 200)
             return fail (juce::String::fromUTF8 ("Le serveur a répondu par une erreur ") + juce::String (status) + ".");
 
         const auto expected = stream.getTotalLength();
@@ -43,15 +69,6 @@ public:
         return text;
     }
 
-    void cancel() override
-    {
-        const std::scoped_lock lock (mutex);
-        cancelled.store (true);
-        if (active != nullptr)
-            active->cancel();
-    }
-
-private:
     // Le flux en cours, pour que cancel() ne touche jamais à un flux détruit.
     struct Current
     {
@@ -61,6 +78,7 @@ private:
     };
 
     std::mutex mutex;
+    std::condition_variable stopping;
     juce::WebInputStream* active = nullptr;
     std::atomic<bool> cancelled { false };
 };

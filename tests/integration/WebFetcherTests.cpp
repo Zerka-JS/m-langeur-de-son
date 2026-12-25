@@ -30,7 +30,8 @@ public:
                 while (! request.ends_with ("\r\n\r\n") && client->waitUntilReady (true, 2000) == 1 && client->read (&c, 1, true) == 1)
                     request += c;
                 const auto path = request.substr (0, request.find ("\r\n"));
-                { const std::scoped_lock lock (mutex); lastRequest = path; }
+                int visit = 0;
+                { const std::scoped_lock lock (mutex); lastRequest = path; visit = ++visits[path]; }
                 std::string reply;
                 if (path.find ("/muet") != std::string::npos)
                 {
@@ -40,6 +41,8 @@ public:
                 }
                 if (path.find ("/absent") != std::string::npos)
                     reply = "HTTP/1.0 404 Not Found\r\nContent-Length: 2\r\n\r\nxx";
+                else if (path.find ("/deborde") != std::string::npos || (path.find ("/reprend") != std::string::npos && visit <= 2))
+                    reply = "HTTP/1.0 503 Service Unavailable\r\nContent-Length: 2\r\n\r\nxx";
                 else if (path.find ("/coupe") != std::string::npos)
                     reply = "HTTP/1.0 200 OK\r\nContent-Length: 500\r\n\r\ndebut";
                 else
@@ -50,6 +53,7 @@ public:
     }
     ~Server() { worker.request_stop(); }
     std::string url (const char* path) const { return "http://127.0.0.1:" + std::to_string (listener.getBoundPort()) + path; }
+    int count (const std::string& path) { const std::scoped_lock lock (mutex); int n = 0; for (const auto& [line, times] : visits) if (line.find (path) != std::string::npos) n += times; return n; }
     std::string last() { const std::scoped_lock lock (mutex); return lastRequest; }
 
     const std::string body = std::string (50000, 'a') + "\nété";
@@ -58,6 +62,7 @@ private:
     juce::StreamingSocket listener;
     std::mutex mutex;
     std::string lastRequest;
+    std::map<std::string, int> visits;
     std::jthread worker;
 };
 } // namespace
@@ -79,7 +84,22 @@ TEST_CASE ("téléchargement : adresse intacte, erreurs et limites")
     CHECK_FALSE (web->get ("http://127.0.0.1:1/", 1 << 20, error).has_value());
     CHECK_FALSE (error.empty());
 
-    // L'application se ferme pendant que le serveur se tait.
+    // Serveur débordé : on réessaie, sans insister sans fin ; une adresse fausse n'est demandée qu'une fois.
+    CHECK (web->get (server.url ("/reprend"), 1 << 20, error) == server.body);
+    CHECK (server.count ("/reprend") == 3);
+    CHECK_FALSE (web->get (server.url ("/deborde"), 1 << 20, error).has_value());
+    CHECK (error.find ("503") != std::string::npos);
+    CHECK (server.count ("/deborde") == 3);
+    CHECK (server.count ("/absent") == 1);
+
+    // L'application se ferme entre deux essais, ou pendant que le serveur se tait.
+    {
+        const auto other = createWebFetcher();
+        std::jthread closer ([&other] { std::this_thread::sleep_for (std::chrono::milliseconds (1000)); other->cancel(); });
+        const auto start = std::chrono::steady_clock::now();
+        CHECK_FALSE (other->get (server.url ("/deborde"), 1 << 20, error).has_value());
+        CHECK (std::chrono::steady_clock::now() - start < std::chrono::milliseconds (2000)); // sans annulation : 2,5 s
+    }
     std::jthread closer ([&web] { std::this_thread::sleep_for (std::chrono::milliseconds (300)); web->cancel(); });
     const auto start = std::chrono::steady_clock::now();
     CHECK_FALSE (web->get (server.url ("/muet"), 1 << 20, error).has_value());
@@ -98,10 +118,10 @@ TEST_CASE ("base AutoEq réelle : la liste, puis un profil de chaque sorte" * do
     REQUIRE (library.state() == HeadphoneLibrary::State::ready);
     CHECK (library.size() > 5000);
 
-    for (const char* query : { "Sennheiser HD 600", "DT 770 Pro 80", "Arctis Nova", "Kjaer", "64 Audio A12t m15", "Moondrop Blessing 2", "AirPods Pro" })
+    for (const char* query : { "Sennheiser HD 600", "DT 770 Pro 80", "Arctis Nova", "Arctis Nova 5" /* adresse avec « & » */, "64 Audio A12t m15", "Moondrop Blessing 2", "AirPods Pro" })
     {
         const auto found = library.search (query, 3);
-        CAPTURE (query);
+        CAPTURE (std::string (query));
         REQUIRE_FALSE (found.empty());
         for (const auto& h : found)
         {
