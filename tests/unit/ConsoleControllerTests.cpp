@@ -206,6 +206,29 @@ TEST_CASE_FIXTURE (BananaSetup, "Banana : les platines s'entendent en A1, par se
     CHECK (waitUntil ([&] { pump(); return console.silenceReason (kUsbDestination) == "la sortie A1 est coupée"; }));
 }
 
+TEST_CASE_FIXTURE (BananaSetup, "correction du casque : entendue sur la sortie choisie, à travers Banana")
+{
+    REQUIRE (connect());
+    REQUIRE (dj.load (0, "morceau"));
+    REQUIRE (waitUntil ([&] { pump(); vm.runMixedAudio(); return dj.deck (0).isLoaded(); }));
+    dj.setCrossfader (-1.0f);
+    dj.togglePlay (0);
+    console.edit ([] (ConsoleState& s) { s.channels[7].routes[A1] = s.channels[7].routes[A2] = true; });
+    const float a1 = listen (0), a2 = listen (8);
+    REQUIRE (a1 > 0.2f);
+    EqSettings eq;
+    eq.on = true;
+    eq.preampDb = -12.0f;
+    eq.addBand ({ EqBand::Type::peak, 8000.0f, 3.0f, 2.0f });
+    console.setOutputEq (A2, eq);
+    CHECK (console.outputEq (A2) == eq);
+    CHECK (listen (8) == doctest::Approx (0.25f * a2).epsilon (0.05));
+    CHECK (listen (0) == doctest::Approx (a1).epsilon (0.01));
+    eq.on = false;
+    console.setOutputEq (A2, eq);
+    CHECK (listen (8) == doctest::Approx (a2).epsilon (0.01));
+}
+
 TEST_CASE_FIXTURE (BananaSetup, "retard affiché : délai de la sortie principale, bloc et effets")
 {
     vm.userChanges ("Option.delay[0]", 500.0f);

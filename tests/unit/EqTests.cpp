@@ -202,14 +202,15 @@ struct Web final : IWebFetcher
         std::mutex mutex;
         std::map<std::string, std::string> pages;
         std::vector<std::string> asked;
-        bool online = true, slow = false, cancelled = false;
+        std::string held; // adresse dont la réponse tarde ; « * » : toutes
+        bool online = true, cancelled = false;
         std::size_t count() { const std::scoped_lock lock (mutex); return asked.size(); }
     };
     explicit Web (std::shared_ptr<Shared> s) : shared (std::move (s)) {}
     std::optional<std::string> get (const std::string& url, std::size_t, std::string& error) override
     {
         { const std::scoped_lock lock (shared->mutex); shared->asked.push_back (url); }
-        waitUntil ([this] { const std::scoped_lock lock (shared->mutex); return ! shared->slow || shared->cancelled; }, std::chrono::seconds (30));
+        waitUntil ([&] { const std::scoped_lock lock (shared->mutex); return (shared->held != url && shared->held != "*") || shared->cancelled; }, std::chrono::seconds (30));
         const std::scoped_lock lock (shared->mutex);
         const auto it = shared->pages.find (url);
         if (shared->online && ! shared->cancelled && it != shared->pages.end())
@@ -336,12 +337,18 @@ TEST_CASE_FIXTURE (LibrarySetup, "profil : téléchargé, le dernier demandé l'
     CHECK_FALSE (library->isDownloading());
     CHECK_FALSE (library->takeResult().has_value()); // une seule fois
 
-    { const std::scoped_lock lock (web->mutex); web->slow = true; }
+    // Le premier arrive alors qu'un second est déjà demandé : il n'est pas rendu.
+    const auto hold = [&] (const std::string& url) { const std::scoped_lock lock (web->mutex); web->held = url; };
+    hold (HeadphoneLibrary::profileUrl (found[0]));
     const auto before = web->count();
     library->download (found[0]);
     REQUIRE (waitUntil ([&] { return web->count() == before + 1; }));
     library->download (found[1]);
-    { const std::scoped_lock lock (web->mutex); web->slow = false; }
+    hold (HeadphoneLibrary::profileUrl (found[1]));
+    REQUIRE (waitUntil ([&] { return web->count() == before + 2; }));
+    CHECK (library->isDownloading());
+    CHECK_FALSE (library->takeResult().has_value());
+    hold ({});
     r = wait();
     REQUIRE ((r && r->eq));
     CHECK (r->headphone == found[1]);
@@ -355,7 +362,7 @@ TEST_CASE_FIXTURE (LibrarySetup, "profil : téléchargé, le dernier demandé l'
 
 TEST_CASE_FIXTURE (LibrarySetup, "quitter pendant un téléchargement n'attend pas le réseau")
 {
-    web->slow = true;
+    web->held = "*";
     library->load();
     REQUIRE (waitUntil ([&] { return web->count() == 1; }));
     const auto start = std::chrono::steady_clock::now();
