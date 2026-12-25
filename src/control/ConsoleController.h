@@ -106,6 +106,19 @@ public:
     const RouterLevels& levels() const noexcept { return lastLevels; }
     const RouterStatus& status() const noexcept { return lastStatus; }
 
+    // Pourquoi un lecteur (platine, studio) envoyé dans cette voie ne s'entend pas dans les enceintes, en une
+    // phrase courte. Vide si tout va bien.
+    std::string silenceReason (int destination) const;
+
+    // Temps que met un son, au moins, de la console à sa sortie principale, en millisecondes : délai ajouté
+    // par le moteur, un bloc, et les effets. La carte son et un casque sans fil s'y ajoutent, sans qu'on le sache.
+    struct OutputDelay
+    {
+        double addedMs = 0.0, blockMs = 0.0, effectsMs = 0.0;
+        double totalMs() const noexcept { return addedMs + blockMs + effectsMs; }
+    };
+    OutputDelay outputDelay() const;
+
 private:
     struct LiveSlot
     {

@@ -91,7 +91,9 @@ void ConsoleController::pushToRouter()
 
 bool ConsoleController::pullFromRouter (bool everything)
 {
-    const auto now = router.params();
+    // Ce que le moteur n'a pas reste réglé par la console : ses valeurs n'y voudraient rien dire.
+    const auto now     = router.params();
+    const auto& layout = lastStatus.layout;
     bool changed = false;
     const auto take = [&] (auto& mine, const auto& last, const auto& theirs)
     {
@@ -103,6 +105,8 @@ bool ConsoleController::pullFromRouter (bool everything)
     };
     forEachMappedStrip (current, [&] (size_t strip, float& db, bool& mute, bool* solo, RouteMask& routes)
     {
+        if (! layout.strips[strip])
+            return;
         const auto& last   = lastRouter.strips[strip];
         const auto& theirs = now.strips[strip];
         take (db, last.gainDb, theirs.gainDb);
@@ -110,10 +114,13 @@ bool ConsoleController::pullFromRouter (bool everything)
         if (solo != nullptr)
             take (*solo, last.solo, theirs.solo);
         for (size_t b = 0; b < routes.size(); ++b)
-            take (routes[b], last.routes[b], theirs.routes[b]);
+            if (layout.buses[b])
+                take (routes[b], last.routes[b], theirs.routes[b]);
     });
     for (size_t b = 0; b < current.buses.size(); ++b)
     {
+        if (! layout.buses[b])
+            continue;
         take (current.buses[b].gainDb, lastRouter.buses[b].gainDb, now.buses[b].gainDb);
         take (current.buses[b].mute, lastRouter.buses[b].mute, now.buses[b].mute);
     }
@@ -135,10 +142,16 @@ bool ConsoleController::pump()
     if (connection == seenConnections)
         return pullFromRouter (false);
 
-    // Nouvelle connexion : soit la console impose ses réglages, soit elle adopte ceux du moteur.
+    // Nouvelle connexion : soit la console impose ses réglages, soit elle adopte ceux du moteur, et ne lui
+    // confie alors que les voies et les bus qu'il n'a pas.
     seenConnections = connection;
+    lastStatus = router.status(); // l'édition a pu changer depuis la ligne d'avant
     if (! router.capabilities().consoleOwnsMix && ! pushOnConnect)
-        return pullFromRouter (true);
+    {
+        const bool changed = pullFromRouter (true);
+        pushToRouter();
+        return changed;
+    }
     pushOnConnect = false;
     lastRouter = router.params();
     pushToRouter();
@@ -181,6 +194,46 @@ void ConsoleController::setPanic (bool on)
     if (! on)
         mutesBefore.reset();
     apply();
+}
+
+std::string ConsoleController::silenceReason (int destination) const
+{
+    const bool usb     = destination == kUsbDestination;
+    const auto& ch     = current.channels[(size_t) (usb ? 0 : destination)];
+    const auto& back   = current.usbReturn;
+    const auto& routes = usb ? back.routes : ch.routes;
+    if (isPanic())
+        return "COUPER TOUT est actif";
+    if ((usb ? back.strip : ch.strip) == kUnassigned)
+        return "cette voie n'a pas d'entrée";
+    if (usb ? back.mute : ch.mute)
+        return "la voie est coupée (MUTE)";
+    if ((usb ? back.gainDb : ch.faderDb) <= kFaderMinDb)
+        return "le fader de la voie est en bas";
+    if ((usb || ! ch.solo) && std::any_of (current.channels.begin(), current.channels.end(), [] (const ChannelState& c) { return c.solo && c.strip != kUnassigned; }))
+        return "une autre voie est en solo";
+
+    std::string closed; // une sortie allumée sur la voie, mais elle-même coupée
+    for (size_t b = 0; b < (size_t) kNumHardwareBuses; ++b)
+    {
+        if (! routes[b] || ! lastStatus.layout.buses[b])
+            continue;
+        if (! current.buses[b].mute && current.buses[b].gainDb > kFaderMinDb)
+            return {};
+        closed = kBusNames[b];
+    }
+    return closed.empty() ? "la voie n'est envoyée vers aucune sortie A : allumez A1" : "la sortie " + closed + " est coupée";
+}
+
+ConsoleController::OutputDelay ConsoleController::outputDelay() const
+{
+    OutputDelay d;
+    if (const auto timing = router.timing(); timing && current.master.mainBus != kUnassigned)
+        d.addedMs = timing->busDelayMs (current.master.mainBus);
+    d.blockMs = blockMs (lastStatus);
+    if (lastStatus.sampleRate > 0.0)
+        d.effectsMs = 1000.0 * audio.latency().total() / lastStatus.sampleRate;
+    return d;
 }
 
 ConsoleState ConsoleController::captureScene()

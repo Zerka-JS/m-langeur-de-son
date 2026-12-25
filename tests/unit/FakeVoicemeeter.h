@@ -26,13 +26,17 @@ public:
     void launch (int edition = vmr::editionPotato);
     void quit();
     void userChanges (const std::string& name, float value); // geste dans la fenêtre de Voicemeeter
+    bool has (const std::string& name); // paramètre connu de l'édition lancée
 
     // --- Observation ---
     float value (const std::string& name);
     int writeCount (const std::string& name);
 
-    // Fait passer un bloc audio. Entrées et sorties : 34 et 64 canaux.
+    // Fait passer un bloc audio. Comme le vrai, il fournit toujours 34 entrées et 64 sorties ; Banana n'emploie
+    // que les 22 et 40 premières.
     void runAudio (int samples = 256, int sampleRate = 48000);
+    // Le même, mais en mélangeant comme lui : faders, mutes, solos et routes, de l'insert d'entrée à celui de sortie.
+    void runMixedAudio (int samples = 256, int sampleRate = 48000);
     void sendCommand (vmr::CallbackCommand);
 
     std::vector<std::vector<float>> strips { 34, std::vector<float> (4096, 0.0f) };
@@ -41,7 +45,7 @@ public:
     std::vector<std::vector<float>> busesOut { 64, std::vector<float> (4096, 0.0f) };
 
     std::atomic<bool> installed { true }, running { false }, otherAppUsesInserts { false };
-    std::atomic<int> edition { vmr::editionPotato }, logins { 0 }, logouts { 0 }, launches { 0 }, starts { 0 };
+    std::atomic<int> edition { vmr::editionPotato }, launchedType { 0 }, logins { 0 }, logouts { 0 }, launches { 0 }, starts { 0 };
     std::atomic<bool> callbackActive { false };
 
     // Interne, public pour les fonctions C.
@@ -49,10 +53,16 @@ public:
     struct Parameter { float value = 0.0f, previous = 0.0f; int staleReads = 0, writes = 0; };
     std::map<std::string, Parameter> parameters;
     std::map<std::string, std::string> strings;
+    std::string a1Device = "Haut-parleurs (Périphérique audio)";
     bool dirty = false;
     vmr::AudioCallback callback = nullptr;
     void* callbackUser = nullptr;
     vmr::Functions functions;
     static FakeVoicemeeter* instance;
+
+private:
+    void addParameters (int edition);
+    void passBlock (int samples, int sampleRate, bool mixing);
+    void mixStrips (int samples);
 };
 } // namespace c1202::test

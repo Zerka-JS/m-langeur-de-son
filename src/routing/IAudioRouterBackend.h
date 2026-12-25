@@ -1,6 +1,6 @@
 // Moteur de routage tournant « en arrière-plan ». La console et l'UI ne connaissent que ceci.
 //
-//   Windows : VoicemeeterBackend     (Voicemeeter Potato, API Remote officielle)
+//   Windows : VoicemeeterBackend     (Voicemeeter Banana ou Potato, API Remote officielle)
 //   Linux   : PipeWireJackBackend    (graphe PipeWire natif, repli sur JACK)
 //   Tests   : SimulatedBackend
 //
@@ -47,6 +47,11 @@ public:
     virtual std::vector<AudioDevice> devices() const = 0;
     virtual DeviceAssignments deviceAssignments() const = 0;
     virtual void setDeviceAssignments (const DeviceAssignments&) = 0;
+
+    // --- Délais et tampons ---
+    // Vide si le moteur ne permet pas de les régler, ou n'est pas connecté.
+    virtual std::optional<EngineTiming> timing() const { return std::nullopt; }
+    virtual void setTiming (const EngineTiming&) {}
 
     // --- Assistant de diagnostic ---
     virtual std::vector<DiagnosticItem> diagnose() = 0;

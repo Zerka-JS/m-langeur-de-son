@@ -1,5 +1,6 @@
 #include "VoicemeeterBackend.h"
 
+#include "core/util/ScopedNoDenormals.h"
 #include "core/util/Utf16.h"
 
 #include <algorithm>
@@ -16,16 +17,22 @@ constexpr auto kPollPeriod      = 20ms;  // cadence conseillée par l'API pour I
 constexpr auto kRetryPeriod     = 2s;
 constexpr auto kWriteHoldOff    = 250ms; // délai pendant lequel l'API peut relire l'ancienne valeur
 constexpr auto kAudioTimeout    = 1500ms;
+constexpr auto kTimingPeriod    = 500ms; // les délais et tampons changent rarement
+constexpr auto kRestartDelay    = 200ms; // regroupe plusieurs réglages en une seule relance du moteur
+constexpr const char* kEngine   = "Voicemeeter";
 constexpr const char* kLicenseNotice =
     "La licence est gérée par Voicemeeter (donationware). Son API ne communique pas l'état d'activation : "
     "ouvrez Voicemeeter pour le consulter ou enregistrer votre licence.";
 
-// Premier canal de chaque strip dans les 34 canaux d'entrée de Potato.
-constexpr std::array<int, kNumStrips> kStripChannel { 0, 2, 4, 6, 8, 10, 18, 26 };
-constexpr int busChannel (int bus) { return bus * 8; }
+constexpr std::array<const char*, kDriverNames.size()> kDriverIds { "mme", "wdm", "ks", "asio" }; // dans l'API
 
+// Ici, s et b sont des numéros de l'API, propres à l'édition.
 std::string stripName (int s, const char* p) { return "Strip[" + std::to_string (s) + "]." + p; }
 std::string busName (int b, const char* p) { return "Bus[" + std::to_string (b) + "]." + p; }
+std::string delayName (int b) { return "Option.delay[" + std::to_string (b) + "]"; }
+std::string eqDelayName (int b, int channel) { return busName (b, "EQ.channel[") + std::to_string (channel) + "].Delay"; }
+std::string bufferName (size_t driver) { return std::string ("Option.buffer.") + kDriverIds[driver]; }
+constexpr const char* kExclusiveName = "Option.mode.exclusif";
 
 // L'API prend des char* non const mais ne les modifie pas.
 char* arg (const std::string& s) { return const_cast<char*> (s.c_str()); }
@@ -42,31 +49,39 @@ std::string readString (const vmr::Functions& api, const std::string& name)
     char16_t text[512] {};
     return api.getParameterStringW (arg (name), text) == 0 ? fromApi (text) : std::string();
 }
+
+float readFloat (const vmr::Functions& api, const std::string& name, float fallback)
+{
+    float value = 0.0f;
+    return api.getParameterFloat (arg (name), &value) == 0 ? value : fallback;
+}
+
+std::string milliseconds (double ms)
+{
+    const auto tenths = std::lround (ms * 10.0);
+    return std::to_string (tenths / 10) + (tenths % 10 != 0 ? "." + std::to_string (tenths % 10) : "") + " ms";
+}
 } // namespace
 
 VoicemeeterBackend::VoicemeeterBackend (LibraryLoader loader) : load (std::move (loader))
 {
+    // Dans l'ordre de indexOf() et indexOfBus(). Les noms viennent à la connexion, avec l'édition.
     const auto toggle = [] (bool v) { return v ? 1.0f : 0.0f; };
-    for (int s = 0; s < kNumStrips; ++s)
+    const auto add    = [this] (auto get, auto set, float tolerance) { bindings.push_back ({ {}, std::move (get), std::move (set), tolerance }); };
+    for (size_t i = 0; i < (size_t) kNumStrips; ++i)
     {
-        const auto i = (size_t) s;
-        bindings.push_back ({ stripName (s, "Gain"), [i] (const RouterParams& p) { return p.strips[i].gainDb; },
-                              [i] (RouterParams& p, float v) { p.strips[i].gainDb = std::clamp (v, kFaderMinDb, kFaderMaxDb); }, 0.05f });
-        bindings.push_back ({ stripName (s, "Mute"), [=] (const RouterParams& p) { return toggle (p.strips[i].mute); },
-                              [i] (RouterParams& p, float v) { p.strips[i].mute = v > 0.5f; }, 0.5f });
-        bindings.push_back ({ stripName (s, "Solo"), [=] (const RouterParams& p) { return toggle (p.strips[i].solo); },
-                              [i] (RouterParams& p, float v) { p.strips[i].solo = v > 0.5f; }, 0.5f });
-        for (int b = 0; b < kNumBuses; ++b)
-            bindings.push_back ({ stripName (s, kBusNames[(size_t) b]), [=] (const RouterParams& p) { return toggle (p.strips[i].routes[(size_t) b]); },
-                                  [=] (RouterParams& p, float v) { p.strips[i].routes[(size_t) b] = v > 0.5f; }, 0.5f });
+        add ([i] (const RouterParams& p) { return p.strips[i].gainDb; },
+             [i] (RouterParams& p, float v) { p.strips[i].gainDb = std::clamp (v, kFaderMinDb, kFaderMaxDb); }, 0.05f);
+        add ([=] (const RouterParams& p) { return toggle (p.strips[i].mute); }, [i] (RouterParams& p, float v) { p.strips[i].mute = v > 0.5f; }, 0.5f);
+        add ([=] (const RouterParams& p) { return toggle (p.strips[i].solo); }, [i] (RouterParams& p, float v) { p.strips[i].solo = v > 0.5f; }, 0.5f);
+        for (size_t b = 0; b < (size_t) kNumBuses; ++b)
+            add ([=] (const RouterParams& p) { return toggle (p.strips[i].routes[b]); }, [=] (RouterParams& p, float v) { p.strips[i].routes[b] = v > 0.5f; }, 0.5f);
     }
-    for (int b = 0; b < kNumBuses; ++b)
+    for (size_t i = 0; i < (size_t) kNumBuses; ++i)
     {
-        const auto i = (size_t) b;
-        bindings.push_back ({ busName (b, "Gain"), [i] (const RouterParams& p) { return p.buses[i].gainDb; },
-                              [i] (RouterParams& p, float v) { p.buses[i].gainDb = std::clamp (v, kFaderMinDb, kFaderMaxDb); }, 0.05f });
-        bindings.push_back ({ busName (b, "Mute"), [=] (const RouterParams& p) { return toggle (p.buses[i].mute); },
-                              [i] (RouterParams& p, float v) { p.buses[i].mute = v > 0.5f; }, 0.5f });
+        add ([i] (const RouterParams& p) { return p.buses[i].gainDb; },
+             [i] (RouterParams& p, float v) { p.buses[i].gainDb = std::clamp (v, kFaderMinDb, kFaderMaxDb); }, 0.05f);
+        add ([=] (const RouterParams& p) { return toggle (p.buses[i].mute); }, [i] (RouterParams& p, float v) { p.buses[i].mute = v > 0.5f; }, 0.5f);
     }
     setStatus (RouterState::stopped, {});
 }
@@ -77,7 +92,7 @@ void VoicemeeterBackend::start (IRouterAudioProcessor& p)
 {
     stop();
     processor.store (&p);
-    setStatus (RouterState::connecting, "Recherche de Voicemeeter Potato...");
+    setStatus (RouterState::connecting, "Recherche de Voicemeeter...");
     thread = std::jthread ([this] (std::stop_token token) { run (token); });
 }
 
@@ -104,21 +119,19 @@ RouterParams VoicemeeterBackend::params() const
     return known;
 }
 
-void VoicemeeterBackend::queueWrite (std::string name, float value)
+void VoicemeeterBackend::queueWrite (size_t binding, float value)
 {
     const std::scoped_lock lock (mutex);
-    for (auto& b : bindings)
-        if (b.name == name)
-            b.set (known, value); // visible tout de suite par params()
-    pendingFloats[std::move (name)] = value;
+    bindings[binding].set (known, value); // visible tout de suite par params()
+    pendingFloats[binding] = value;
 }
 
-void VoicemeeterBackend::setStripGain (int s, float db) { queueWrite (stripName (s, "Gain"), std::clamp (db, kFaderMinDb, kFaderMaxDb)); }
-void VoicemeeterBackend::setStripMute (int s, bool v) { queueWrite (stripName (s, "Mute"), v ? 1.0f : 0.0f); }
-void VoicemeeterBackend::setStripSolo (int s, bool v) { queueWrite (stripName (s, "Solo"), v ? 1.0f : 0.0f); }
-void VoicemeeterBackend::setRoute (int s, int b, bool v) { queueWrite (stripName (s, kBusNames[(size_t) b]), v ? 1.0f : 0.0f); }
-void VoicemeeterBackend::setBusGain (int b, float db) { queueWrite (busName (b, "Gain"), std::clamp (db, kFaderMinDb, kFaderMaxDb)); }
-void VoicemeeterBackend::setBusMute (int b, bool v) { queueWrite (busName (b, "Mute"), v ? 1.0f : 0.0f); }
+void VoicemeeterBackend::setStripGain (int s, float db) { queueWrite (indexOf (s, stripGain), std::clamp (db, kFaderMinDb, kFaderMaxDb)); }
+void VoicemeeterBackend::setStripMute (int s, bool v) { queueWrite (indexOf (s, stripMute), v ? 1.0f : 0.0f); }
+void VoicemeeterBackend::setStripSolo (int s, bool v) { queueWrite (indexOf (s, stripSolo), v ? 1.0f : 0.0f); }
+void VoicemeeterBackend::setRoute (int s, int b, bool v) { queueWrite (indexOf (s, stripRoute + (size_t) b), v ? 1.0f : 0.0f); }
+void VoicemeeterBackend::setBusGain (int b, float db) { queueWrite (indexOfBus (b, busGain), std::clamp (db, kFaderMinDb, kFaderMaxDb)); }
+void VoicemeeterBackend::setBusMute (int b, bool v) { queueWrite (indexOfBus (b, busMute), v ? 1.0f : 0.0f); }
 
 RouterLevels VoicemeeterBackend::readLevels()
 {
@@ -140,23 +153,56 @@ DeviceAssignments VoicemeeterBackend::deviceAssignments() const
 
 void VoicemeeterBackend::setDeviceAssignments (const DeviceAssignments& wanted)
 {
-    // Identifiant : « api:nom », ex. « wdm:Haut-parleurs (Realtek) ».
     const std::scoped_lock lock (mutex);
-    const auto assign = [this] (std::string prefix, const std::string& id, std::string& current)
+    const auto choose = [] (const auto& from, auto& to, auto& chosen)
     {
-        if (id == current)
-            return;
-        current = id;
-        const auto colon = id.find (':');
-        if (colon != std::string::npos)
-            pendingStrings[prefix + "device." + id.substr (0, colon)] = id.substr (colon + 1);
-        else if (id.empty())
-            pendingStrings[prefix + "device.wdm"] = "";
+        for (size_t i = 0; i < to.size(); ++i)
+            if (from[i] != to[i])
+            {
+                to[i]     = from[i];
+                chosen[i] = true;
+            }
     };
-    for (int i = 0; i < kNumHardwareStrips; ++i)
-        assign (stripName (i, ""), wanted.inputs[(size_t) i], assigned.inputs[(size_t) i]);
-    for (int i = 0; i < kNumHardwareBuses; ++i)
-        assign (busName (i, ""), wanted.outputs[(size_t) i], assigned.outputs[(size_t) i]);
+    choose (wanted.inputs, assigned.inputs, inputChosen);
+    choose (wanted.outputs, assigned.outputs, outputChosen);
+}
+
+std::optional<EngineTiming> VoicemeeterBackend::timing() const
+{
+    const std::scoped_lock lock (mutex);
+    return knownTiming;
+}
+
+void VoicemeeterBackend::setTiming (const EngineTiming& wanted)
+{
+    const std::scoped_lock lock (mutex);
+    const auto* edition = layout.load();
+    if (! knownTiming || edition == nullptr)
+        return;
+    auto& t = *knownTiming;
+    const auto delay = [] (float ms) { return std::isfinite (ms) ? std::clamp (ms, 0.0f, EngineTiming::kMaxDelayMs) : 0.0f; };
+    for (size_t b = 0; b < (size_t) kNumBuses; ++b)
+    {
+        if (! edition->hasBus (b))
+            continue;
+        if (b < t.delayMs.size() && t.delayMs[b] != delay (wanted.delayMs[b]))
+            pendingOptions[delayName (edition->bus[b])] = t.delayMs[b] = delay (wanted.delayMs[b]);
+        if (t.eqDelayMs[b] != delay (wanted.eqDelayMs[b]))
+        {
+            t.eqDelayMs[b] = delay (wanted.eqDelayMs[b]);
+            for (int channel = 0; channel < VoicemeeterLayout::kBusWidth; ++channel)
+                pendingOptions[eqDelayName (edition->bus[b], channel)] = t.eqDelayMs[b];
+        }
+    }
+    for (size_t d = 0; d < t.buffers.size(); ++d)
+    {
+        const bool byDriver = d == (size_t) AudioDriver::asio && wanted.buffers[d] == 0;
+        const int samples   = byDriver ? 0 : std::clamp (wanted.buffers[d], EngineTiming::kMinBuffer, EngineTiming::kMaxBuffer);
+        if (wanted.buffers[d] != EngineTiming::kUnknownBuffer && t.buffers[d] != samples)
+            pendingOptions[bufferName (d)] = (float) (t.buffers[d] = samples);
+    }
+    if (t.exclusiveInput != wanted.exclusiveInput)
+        pendingOptions[kExclusiveName] = (t.exclusiveInput = wanted.exclusiveInput) ? 1.0f : 0.0f;
 }
 
 bool VoicemeeterBackend::repair (RepairAction action)
@@ -164,9 +210,12 @@ bool VoicemeeterBackend::repair (RepairAction action)
     const std::scoped_lock lock (mutex);
     switch (action)
     {
-        case RepairAction::launchEngine:       launchRequested  = true; return true;
+        case RepairAction::launchBanana:       launchRequested  = vmr::editionBanana; return true;
+        case RepairAction::launchPotato:       launchRequested  = vmr::editionPotato; return true;
         case RepairAction::showEngine:         showRequested    = true; return true;
         case RepairAction::restartAudioEngine: restartRequested = true; return true;
+        case RepairAction::launchEngine:
+        case RepairAction::openTimingSettings:
         case RepairAction::openDownloadPage:
         case RepairAction::openSystemSoundSettings:
         case RepairAction::none:               break;
@@ -187,22 +236,20 @@ std::vector<DiagnosticItem> VoicemeeterBackend::diagnose()
 
     if (s.state == RouterState::engineMissing)
     {
-        items.push_back ({ error, "Voicemeeter Potato", s.message + " Installez-le puis redémarrez Windows : ses périphériques virtuels "
-                                                                   "n'apparaissent qu'après redémarrage.", RepairAction::openDownloadPage });
+        items.push_back ({ error, kEngine, s.message + " Installez Voicemeeter Banana ou Potato, puis redémarrez Windows : ses périphériques "
+                                                       "virtuels n'apparaissent qu'après redémarrage.", RepairAction::openDownloadPage });
         return items;
     }
-    if (s.state == RouterState::engineNotRunning || s.state == RouterState::connecting || s.state == RouterState::error)
+    if (! s.isConnected()) // pas lancé, ou lancé en édition Standard
     {
-        items.push_back ({ error, "Voicemeeter Potato", s.message.empty() ? "Voicemeeter n'est pas lancé." : s.message, RepairAction::launchEngine });
-        return items;
-    }
-    if (s.state == RouterState::wrongEdition)
-    {
-        items.push_back ({ error, "Édition de Voicemeeter", s.message, RepairAction::launchEngine });
+        if (system.hasBanana)
+            items.push_back ({ error, kBananaLayout.name, "Trois entrées et deux entrées virtuelles, sorties A1 à A3, B1 et B2.", RepairAction::launchBanana });
+        if (system.hasPotato)
+            items.push_back ({ error, kPotatoLayout.name, "Cinq entrées et trois entrées virtuelles, sorties A1 à A5, B1 à B3.", RepairAction::launchPotato });
         return items;
     }
 
-    items.push_back ({ ok, "Voicemeeter Potato", "Connecté, version " + s.engineVersion + "." });
+    items.push_back ({ ok, s.engineName, "Connecté, version " + s.engineVersion + "." });
 
     const std::scoped_lock lock (mutex);
     const bool virtualDevices = std::any_of (deviceList.begin(), deviceList.end(), [] (const AudioDevice& d)
@@ -225,7 +272,22 @@ std::vector<DiagnosticItem> VoicemeeterBackend::diagnose()
         items.push_back ({ warning, "Flux audio", "Aucun bloc audio reçu.", RepairAction::restartAudioEngine });
     else
         items.push_back ({ ok, "Flux audio", std::to_string ((int) s.sampleRate) + " Hz, blocs de " + std::to_string (s.blockSize)
-                                             + " échantillons. En cas de craquements, augmentez le buffer du pilote de A1 dans le menu de Voicemeeter." });
+                                             + " échantillons." });
+
+    if (knownTiming)
+    {
+        std::string delays;
+        for (int b = 0; b < kNumBuses; ++b)
+            if (const float ms = knownTiming->busDelayMs (b); ms > 0.0f)
+                delays += (delays.empty() ? "" : ", ") + std::string (kBusNames[(size_t) b]) + " " + milliseconds (ms);
+        const double block = blockMs (s);
+        if (! delays.empty())
+            items.push_back ({ warning, "Retard du son", "Voicemeeter retarde exprès ses sorties : " + delays + ". Remettez ces délais à zéro si vous vous entendez en retard.", RepairAction::openTimingSettings });
+        else if (block > 25.0)
+            items.push_back ({ warning, "Retard du son", "Aucun délai ajouté, mais le tampon est long : " + milliseconds (block) + ". Un tampon plus court réduit le retard.", RepairAction::openTimingSettings });
+        else
+            items.push_back ({ ok, "Retard du son", "Aucun délai ajouté ; tampon de " + milliseconds (block) + ". En cas de craquements, augmentez-le.", RepairAction::openTimingSettings });
+    }
     items.push_back ({ info, "Licence", kLicenseNotice, RepairAction::showEngine });
     return items;
 }
@@ -237,7 +299,8 @@ void VoicemeeterBackend::setStatus (RouterState state, std::string message)
     const std::scoped_lock lock (mutex);
     currentStatus.state      = state;
     currentStatus.message    = std::move (message);
-    currentStatus.engineName = "Voicemeeter Potato";
+    if (currentStatus.engineName.empty())
+        currentStatus.engineName = kEngine;
     currentStatus.licenseNotice = kLicenseNotice;
 }
 
@@ -275,15 +338,16 @@ void VoicemeeterBackend::run (std::stop_token token)
     bool connected = false;
     while (! token.stop_requested())
     {
-        bool launch = false, show = false, restart = false;
+        vmr::Long edition = 0;
+        bool show = false, restart = false;
         {
             const std::scoped_lock lock (mutex);
-            launch  = std::exchange (launchRequested, false);
+            edition = std::exchange (launchRequested, 0);
             show    = std::exchange (showRequested, false);
             restart = std::exchange (restartRequested, false);
         }
-        if (launch && api->runVoicemeeter (vmr::launchPotato64) != 0 && api->runVoicemeeter (vmr::launchPotato32) != 0)
-            setStatus (RouterState::engineNotRunning, "Voicemeeter Potato n'a pas pu être lancé.");
+        if (edition != 0 && api->runVoicemeeter (edition + vmr::launch64) != 0 && api->runVoicemeeter (edition) != 0)
+            setStatus (RouterState::engineNotRunning, std::string (VoicemeeterLayout::find (edition)->name) + " n'a pas pu être lancé.");
 
         const auto dirty = api->isParametersDirty();
         if (dirty < 0)
@@ -291,7 +355,7 @@ void VoicemeeterBackend::run (std::stop_token token)
             if (connected)
                 disconnect (RouterState::engineNotRunning, "Voicemeeter a été fermé. Reconnexion automatique à son retour.");
             else if (status().state != RouterState::engineNotRunning)
-                setStatus (RouterState::engineNotRunning, "Voicemeeter Potato n'est pas lancé.");
+                setStatus (RouterState::engineNotRunning, "Voicemeeter n'est pas lancé.");
             connected = false;
             sleep (250ms);
             continue;
@@ -308,8 +372,11 @@ void VoicemeeterBackend::run (std::stop_token token)
         }
         if (show)
             api->setParameterFloat (arg ("Command.Show"), 1.0f);
-        if (restart)
+        if (restart || (restartAt && Clock::now() >= *restartAt))
+        {
             api->setParameterFloat (arg ("Command.Restart"), 1.0f);
+            restartAt.reset();
+        }
 
         if (dirty > 0)
         {
@@ -317,6 +384,8 @@ void VoicemeeterBackend::run (std::stop_token token)
             readDevices();
         }
         flushWrites();
+        updateRealtime();
+        readTiming();
         pollLevels();
         superviseAudio();
         std::this_thread::sleep_for (kPollPeriod);
@@ -339,25 +408,54 @@ bool VoicemeeterBackend::connect()
     vmr::Long type = 0, version = 0;
     if (api->getVoicemeeterType (&type) != 0)
         return false;
-    if (type != vmr::editionPotato)
+    const auto* edition = VoicemeeterLayout::find (type);
+    if (edition == nullptr)
     {
-        setStatus (RouterState::wrongEdition, std::string ("Voicemeeter ") + (type == 2 ? "Banana" : "Standard")
-                                                  + " est lancé, mais la console a besoin des 8 strips et 8 bus de Potato. Fermez-le puis lancez Potato.");
+        setStatus (RouterState::wrongEdition, "Voicemeeter Standard est lancé, mais il n'a que trois voies et deux bus. Fermez-le, puis lancez Banana ou Potato.");
         return false;
     }
     api->getVoicemeeterVersion (&version);
+    layout.store (edition);
     {
         const std::scoped_lock lock (mutex);
+        currentStatus.engineName = edition->name;
+        currentStatus.layout     = edition->forRouter();
         const auto v = (std::uint32_t) version;
         currentStatus.engineVersion = std::to_string (v >> 24) + "." + std::to_string ((v >> 16) & 255) + "."
                                     + std::to_string ((v >> 8) & 255) + "." + std::to_string (v & 255);
     }
+    nameBindings();
     readParameters (true);
+    updateRealtime();
     readDevices();
+    lastTimingRead = {};
+    readTiming();
     startAudio();
     setStatus (RouterState::connectedNoAudio, "Connecté, en attente du flux audio.");
     connections.fetch_add (1);
     return true;
+}
+
+void VoicemeeterBackend::nameBindings()
+{
+    const auto& edition = *layout.load();
+    const std::scoped_lock lock (mutex);
+    for (int s = 0; s < kNumStrips; ++s)
+    {
+        const int n = edition.strip[(size_t) s];
+        const auto name = [&] (size_t param, const char* text, bool present = true) { bindings[indexOf (s, param)].name = present && edition.hasStrip ((size_t) s) ? stripName (n, text) : std::string(); };
+        name (stripGain, "Gain");
+        name (stripMute, "Mute");
+        name (stripSolo, "Solo");
+        for (size_t b = 0; b < (size_t) kNumBuses; ++b)
+            name (stripRoute + b, kBusNames[b], edition.hasBus (b));
+    }
+    for (int b = 0; b < kNumBuses; ++b)
+    {
+        const bool present = edition.hasBus ((size_t) b);
+        bindings[indexOfBus (b, busGain)].name = present ? busName (edition.bus[(size_t) b], "Gain") : std::string();
+        bindings[indexOfBus (b, busMute)].name = present ? busName (edition.bus[(size_t) b], "Mute") : std::string();
+    }
 }
 
 void VoicemeeterBackend::disconnect (RouterState state, std::string message)
@@ -372,7 +470,10 @@ void VoicemeeterBackend::disconnect (RouterState state, std::string message)
         levels = {};
         audioProblem.clear();
         pendingFloats.clear(); // à la reconnexion, Voicemeeter fait foi
+        pendingOptions.clear();
+        knownTiming.reset();
     }
+    restartAt.reset();
     setStatus (state, std::move (message));
 }
 
@@ -431,40 +532,81 @@ void VoicemeeterBackend::superviseAudio()
 
 void VoicemeeterBackend::flushWrites()
 {
-    std::map<std::string, float> floats;
+    const auto* edition = layout.load();
+    if (edition == nullptr)
+        return;
+    std::map<size_t, float> floats;
+    std::map<std::string, float> options;
     std::map<std::string, std::string> strings;
     {
         const std::scoped_lock lock (mutex);
         floats.swap (pendingFloats);
-        strings.swap (pendingStrings);
+        options.swap (pendingOptions);
+        // Identifiant d'un périphérique : « api:nom », ex. « wdm:Haut-parleurs (Realtek) ». Un choix fait pour
+        // une entrée que cette édition n'a pas attend son retour : chez Banana, Strip[3] est déjà VAIO.
+        const auto assign = [&strings] (const std::string& prefix, const std::string& id)
+        {
+            if (const auto colon = id.find (':'); colon != std::string::npos)
+                strings[prefix + "device." + id.substr (0, colon)] = id.substr (colon + 1);
+            else if (id.empty())
+                strings[prefix + "device.wdm"] = "";
+        };
+        for (size_t i = 0; i < inputChosen.size(); ++i)
+            if (edition->hasStrip (i) && std::exchange (inputChosen[i], false))
+                assign (stripName (edition->strip[i], ""), assigned.inputs[i]);
+        for (size_t i = 0; i < outputChosen.size(); ++i)
+            if (edition->hasBus (i) && std::exchange (outputChosen[i], false))
+                assign (busName (edition->bus[i], ""), assigned.outputs[i]);
     }
     const auto now = Clock::now();
-    for (auto& b : bindings)
-        if (const auto it = floats.find (b.name); it != floats.end())
+    for (const auto& [index, value] : floats)
+        if (auto& b = bindings[index]; ! b.name.empty())
         {
-            api->setParameterFloat (arg (b.name), it->second);
+            api->setParameterFloat (arg (b.name), value);
             b.lastWrite = now;
         }
+    for (const auto& [name, value] : options)
+    {
+        api->setParameterFloat (arg (name), value);
+        lastTimingWrite = now;
+        if (name.starts_with ("Option.buffer") || name == kExclusiveName)
+            restartAt = now + kRestartDelay;
+    }
     for (const auto& [name, value] : strings)
     {
         auto text = utf8ToUtf16 (value);
         api->setParameterStringW (arg (name), text.data());
     }
+}
 
+void VoicemeeterBackend::updateRealtime()
+{
+    const auto& edition = *layout.load();
     const std::scoped_lock lock (mutex);
     const auto audible = audibleStrips (known.strips);
-    for (size_t s = 0; s < rtFader.size(); ++s)
+    bool localSolo = false;
+    for (size_t s = 0; s < known.strips.size(); ++s)
+        localSolo = localSolo || (known.strips[s].solo && ! edition.hasStrip (s));
+    for (size_t s = 0; s < known.strips.size(); ++s)
     {
+        std::uint32_t routes = 0;
+        for (size_t b = 0; b < (size_t) kNumBuses; ++b)
+            routes |= known.strips[s].routes[b] ? 1u << b : 0u;
         rtFader[s].store (faderGain (known.strips[s].gainDb), std::memory_order_relaxed);
         rtAudible[s].store (audible[s], std::memory_order_relaxed);
+        rtRoutes[s].store (routes, std::memory_order_relaxed);
+        rtHushed[s].store (localSolo && ! known.strips[s].solo, std::memory_order_relaxed);
     }
 }
 
 void VoicemeeterBackend::readParameters (bool initial)
 {
     const auto now = Clock::now();
-    for (auto& b : bindings)
+    for (size_t i = 0; i < bindings.size(); ++i)
     {
+        auto& b = bindings[i];
+        if (b.name.empty())
+            continue;
         // Juste après une écriture, l'API peut encore rendre l'ancienne valeur : la prendre pour un
         // changement fait dans Voicemeeter ferait sauter le fader que l'utilisateur est en train de bouger.
         if (! initial && now - b.lastWrite < kWriteHoldOff)
@@ -473,11 +615,58 @@ void VoicemeeterBackend::readParameters (bool initial)
         if (api->getParameterFloat (arg (b.name), &value) != 0)
             continue;
         const std::scoped_lock lock (mutex);
-        if (pendingFloats.contains (b.name))
+        if (pendingFloats.contains (i))
             continue;
         if (initial || std::abs (b.get (known) - value) > b.tolerance)
             b.set (known, value);
     }
+}
+
+void VoicemeeterBackend::readTiming()
+{
+    const auto now = Clock::now();
+    if (now - lastTimingRead < kTimingPeriod || now - lastTimingWrite < kWriteHoldOff)
+        return;
+    lastTimingRead = now;
+
+    const auto& edition = *layout.load();
+    EngineTiming t;
+    for (size_t b = 0; b < (size_t) kNumBuses; ++b)
+    {
+        if (! edition.hasBus (b))
+            continue;
+        if (b < t.delayMs.size())
+            t.delayMs[b] = readFloat (*api, delayName (edition.bus[b]), 0.0f);
+        if (readFloat (*api, busName (edition.bus[b], "EQ.on"), 0.0f) > 0.5f)
+            for (int channel = 0; channel < VoicemeeterLayout::kBusWidth; ++channel)
+                t.eqDelayMs[b] = std::max (t.eqDelayMs[b], readFloat (*api, eqDelayName (edition.bus[b], channel), 0.0f));
+    }
+    for (size_t d = 0; d < t.buffers.size(); ++d)
+        t.buffers[d] = (int) std::lround (readFloat (*api, bufferName (d), (float) EngineTiming::kUnknownBuffer));
+    t.exclusiveInput = readFloat (*api, kExclusiveName, 0.0f) > 0.5f;
+
+    const std::scoped_lock lock (mutex);
+    if (! pendingOptions.empty()) // réglé pendant la lecture : la prochaine en tiendra compte
+        return;
+    // L'API donne le nom du périphérique de A1, pas son pilote. S'il existe sous plusieurs pilotes, la
+    // taille de bloc départage ; sinon on ne prétend pas savoir.
+    int candidates = 0;
+    for (const bool byBlock : { false, true })
+    {
+        candidates = 0;
+        for (size_t d = 0; d < t.buffers.size(); ++d)
+            if (std::any_of (deviceList.begin(), deviceList.end(), [&] (const AudioDevice& device) { return ! device.isInput && device.id == std::string (kDriverIds[d]) + ":" + a1Device; })
+                && (! byBlock || t.buffers[d] == audioBlock.load()))
+            {
+                ++candidates;
+                t.mainDriver = (AudioDriver) d;
+            }
+        if (candidates == 1)
+            break;
+    }
+    if (candidates != 1)
+        t.mainDriver.reset();
+    knownTiming = t;
 }
 
 void VoicemeeterBackend::readDevices()
@@ -516,10 +705,13 @@ void VoicemeeterBackend::pollLevels()
         float v = 0.0f;
         return api->getLevel (type, channel, &v) == 0 ? v : 0.0f;
     };
+    const auto& edition = *layout.load();
     for (size_t s = 0; s < now.strips.size(); ++s)
-        now.strips[s] = { read (vmr::levelPostMute, kStripChannel[s]), read (vmr::levelPostMute, kStripChannel[s] + 1) };
+        now.strips[s] = edition.hasStrip (s) ? StereoLevel { read (vmr::levelPostMute, edition.firstChannel[s]), read (vmr::levelPostMute, edition.firstChannel[s] + 1) }
+                                             : localFaders[s].readLevel();
     for (size_t b = 0; b < now.buses.size(); ++b)
-        now.buses[b] = { read (vmr::levelOutput, busChannel ((int) b)), read (vmr::levelOutput, busChannel ((int) b) + 1) };
+        if (edition.hasBus (b))
+            now.buses[b] = { read (vmr::levelOutput, edition.busChannel (b)), read (vmr::levelOutput, edition.busChannel (b) + 1) };
 
     const std::scoped_lock lock (mutex);
     const auto keepMax = [] (StereoLevel& a, StereoLevel b) { a = { std::max (a.left, b.left), std::max (a.right, b.right) }; };
@@ -554,34 +746,104 @@ void VoicemeeterBackend::handleAudio (vmr::Long command, void* data) noexcept
         if (buffer.read[ch] != nullptr && buffer.write[ch] != nullptr && buffer.read[ch] != buffer.write[ch])
             std::copy_n (buffer.read[ch], n, buffer.write[ch]);
 
-    auto* console = processor.load (std::memory_order_acquire);
+    auto* console       = processor.load (std::memory_order_acquire);
+    const auto* edition = layout.load (std::memory_order_acquire);
     if (command == vmr::bufferIn)
     {
         audioRate.store (buffer.sampleRate, std::memory_order_relaxed);
         audioBlock.store (n, std::memory_order_relaxed);
         audioBlocks.fetch_add (1, std::memory_order_relaxed);
-        if (console == nullptr || count < kStripChannel.back() + 2)
-            return;
+        stripsDone = false;
+    }
+    if (console == nullptr || edition == nullptr || n > kMaxBlock)
+        return;
 
-        StripBlock block;
-        block.numSamples = n;
-        block.sampleRate = buffer.sampleRate;
-        for (size_t s = 0; s < kStripChannel.size(); ++s)
-        {
-            block.channels[s]  = { buffer.write[kStripChannel[s]], buffer.write[kStripChannel[s] + 1] };
-            block.faderGain[s] = rtFader[s].load (std::memory_order_relaxed);
-            block.audible[s]   = rtAudible[s].load (std::memory_order_relaxed);
-        }
-        console->processStrips (block);
-    }
-    else if (console != nullptr && count >= busChannel (kNumBuses - 1) + 2)
+    const ScopedNoDenormals noDenormals;
+    if (command == vmr::bufferIn && count >= edition->inputChannels)
+        processInputs (buffer, *edition, *console);
+    else if (command == vmr::bufferOut && count >= edition->outputChannels)
+        processOutputs (buffer, *edition, *console);
+}
+
+void VoicemeeterBackend::processInputs (vmr::AudioBuffer& buffer, const VoicemeeterLayout& edition, IRouterAudioProcessor& console) noexcept
+{
+    const int n = buffer.numSamples;
+    if (faderRate != buffer.sampleRate)
     {
-        BusBlock block;
-        block.numSamples = n;
-        block.sampleRate = buffer.sampleRate;
-        for (int b = 0; b < kNumBuses; ++b)
-            block.channels[(size_t) b] = { buffer.write[busChannel (b)], buffer.write[busChannel (b) + 1] };
-        console->processBuses (block);
+        faderRate = buffer.sampleRate;
+        for (auto& f : localFaders)
+            f.prepare (faderRate);
+        for (auto& h : hush)
+        {
+            h.prepare (faderRate);
+            h.snap (1.0f);
+        }
     }
+
+    StripBlock block;
+    block.numSamples = n;
+    block.sampleRate = buffer.sampleRate;
+    for (size_t s = 0; s < block.channels.size(); ++s)
+    {
+        if (const int first = edition.firstChannel[s]; edition.hasStrip (s))
+            block.channels[s] = { buffer.write[first], buffer.write[first + 1] };
+        else // rien n'y entre, sauf ce que les platines et le studio y apportent
+            for (size_t side = 0; side < 2; ++side)
+            {
+                block.channels[s][side] = localStrips[s][side].data();
+                std::fill_n (block.channels[s][side], n, 0.0f);
+            }
+        block.faderGain[s] = rtFader[s].load (std::memory_order_relaxed);
+        block.audible[s]   = rtAudible[s].load (std::memory_order_relaxed);
+    }
+    console.processStrips (block);
+    stripsDone = true;
+
+    // Voicemeeter ignore le solo d'une voie qu'il n'a pas : c'est à nous de faire taire les siennes.
+    for (size_t s = 0; s < hush.size(); ++s)
+    {
+        auto& h = hush[s];
+        h.setTarget (rtHushed[s].load (std::memory_order_relaxed) ? 0.0f : 1.0f);
+        if (! edition.hasStrip (s) || (! h.isSmoothing() && h.value() == 1.0f))
+            continue;
+        const int first = edition.firstChannel[s];
+        for (int i = 0; i < n; ++i)
+        {
+            const float g = h.next();
+            for (int ch = first; ch < first + VoicemeeterLayout::stripWidth (s); ++ch)
+                buffer.write[ch][i] *= g;
+        }
+    }
+}
+
+void VoicemeeterBackend::processOutputs (vmr::AudioBuffer& buffer, const VoicemeeterLayout& edition, IRouterAudioProcessor& console) noexcept
+{
+    const int n = buffer.numSamples;
+    BusBlock block;
+    block.numSamples = n;
+    block.sampleRate = buffer.sampleRate;
+    for (size_t b = 0; b < block.channels.size(); ++b)
+    {
+        if (edition.hasBus (b))
+            block.channels[b] = { buffer.write[edition.busChannel (b)], buffer.write[edition.busChannel (b) + 1] };
+        else // un bus que personne n'écoute
+            for (size_t side = 0; side < 2; ++side)
+            {
+                block.channels[b][side] = localBuses[b][side].data();
+                std::fill_n (block.channels[b][side], n, 0.0f);
+            }
+    }
+    if (std::exchange (stripsDone, false))
+        for (size_t s = 0; s < localFaders.size(); ++s)
+            if (! edition.hasStrip (s))
+            {
+                RouteMask routes;
+                const auto bits = rtRoutes[s].load (std::memory_order_relaxed);
+                for (size_t b = 0; b < routes.size(); ++b)
+                    routes[b] = (bits >> b & 1u) != 0;
+                const float gain = rtAudible[s].load (std::memory_order_relaxed) ? rtFader[s].load (std::memory_order_relaxed) : 0.0f;
+                localFaders[s].mix ({ localStrips[s][0].data(), localStrips[s][1].data() }, gain, routes, block);
+            }
+    console.processBuses (block);
 }
 } // namespace c1202

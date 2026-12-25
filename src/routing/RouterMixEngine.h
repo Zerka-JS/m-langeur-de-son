@@ -5,6 +5,7 @@
 #include "core/dsp/DspPrimitives.h"
 #include "core/util/RealtimeSwap.h"
 #include "routing/IRouterAudioProcessor.h"
+#include "routing/StripFader.h"
 
 #include <atomic>
 #include <mutex>
@@ -48,12 +49,10 @@ private:
     TripleBuffer<RouterParams> shared;
     std::atomic<IRouterAudioProcessor*> processor { nullptr };
 
-    std::array<dsp::Smoothed, kNumStrips> stripGain;
-    std::array<std::array<dsp::Smoothed, kNumBuses>, kNumStrips> routeGain;
+    std::array<StripFader, kNumStrips> faders;
     std::array<dsp::Smoothed, kNumBuses> busGain;
     std::array<std::array<std::array<float, kChunk>, 2>, kNumStrips> strips {};
     std::array<std::array<std::array<float, kChunk>, 2>, kNumBuses> buses {};
-    std::array<std::array<dsp::PeakMeter, 2>, kNumStrips> stripMeters;
     std::array<std::array<dsp::PeakMeter, 2>, kNumBuses> busMeters;
 
     std::atomic<double> rate { 0.0 };

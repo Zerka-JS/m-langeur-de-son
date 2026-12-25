@@ -1,6 +1,7 @@
+#include "AudioHelpers.h"
 #include "FakeVoicemeeter.h"
-#include "TestHelpers.h"
 #include "control/ConsoleController.h"
+#include "control/DjController.h"
 #include "core/model/SceneSerializer.h"
 #include "routing/SimulatedBackend.h"
 #include "routing/voicemeeter/VoicemeeterBackend.h"
@@ -120,6 +121,126 @@ TEST_CASE ("une scène ouverte hors connexion s'applique à la connexion ; la re
         CHECK (waitUntil ([&] { c.pump(); return vm.value ("Strip[0].Gain") == (sessionRestore ? -18.0f : -5.0f)
                                               && c.state().channels[0].faderDb == vm.value ("Strip[0].Gain"); }));
     }
+}
+
+namespace
+{
+// Le trajet complet : une platine, la console, Voicemeeter Banana, la sortie A1.
+struct BananaSetup
+{
+    test::FakeVoicemeeter vm;
+    VoicemeeterBackend backend { vm.loader() };
+    Loader loader;
+    test::FakeFiles disk;
+    MediaPool pool { disk.decoder() };
+    DjEngine decks;
+    ConsoleController console { backend, loader };
+    DjController dj { decks, pool };
+
+    BananaSetup()
+    {
+        disk.files["morceau"] = test::makeAudio (30.0, [] (double t) { return 0.5f * (float) std::sin (6.2831853 * 440.0 * t); });
+        console.engine().addGuest (decks);
+        vm.launch (vmr::editionBanana);
+    }
+    ~BananaSetup() { console.stop(); }
+
+    bool connect()
+    {
+        console.start();
+        return waitUntil ([&] { pump(); vm.runMixedAudio(); return console.status().state == RouterState::running && console.engine().sampleRate() == 48000.0; });
+    }
+    void pump() { console.pump(); dj.pump(); }
+    // Laisse les réglages arriver, puis rend la crête entendue sur un canal de sortie de Voicemeeter.
+    float listen (size_t channel)
+    {
+        for (int i = 0; i < 40; ++i)
+        {
+            pump();
+            vm.runMixedAudio();
+            std::this_thread::sleep_for (std::chrono::milliseconds (3));
+        }
+        float peak = 0.0f;
+        for (int i = 0; i < 20; ++i)
+        {
+            vm.runMixedAudio();
+            for (size_t n = 0; n < 256; ++n)
+                peak = std::max (peak, std::abs (vm.busesOut[channel][n]));
+        }
+        return peak;
+    }
+};
+} // namespace
+
+TEST_CASE_FIXTURE (BananaSetup, "Banana : les platines s'entendent en A1, par ses voies comme par celles qu'il n'a pas")
+{
+    REQUIRE (connect());
+    REQUIRE (dj.load (0, "morceau"));
+    REQUIRE (waitUntil ([&] { pump(); vm.runMixedAudio(); return dj.deck (0).isLoaded(); }));
+    CHECK (listen (0) == 0.0f);
+
+    // Voie 9/10, l'AUX de Banana. Son bouton A1 est encore éteint dans Voicemeeter, et on sait le dire.
+    dj.setCrossfader (-1.0f);
+    dj.togglePlay (0);
+    CHECK (listen (0) == doctest::Approx (0.0f));
+    CHECK (console.silenceReason (7).find ("allumez A1") != std::string::npos);
+    console.edit ([] (ConsoleState& s) { s.channels[7].routes[A1] = true; });
+    CHECK (listen (0) > 0.2f);
+    CHECK (vm.value ("Strip[4].A1") == 1.0f);
+    CHECK (console.silenceReason (7).empty());
+
+    // Voie 4 : Banana n'a pas d'entrée 4. Le réglage de la console suffit, A1 y est allumé d'origine.
+    console.edit ([] (ConsoleState& s) { s.channels[7].routes[A1] = false; });
+    dj.edit (0, [] (DjDeck& d) { d.destination = 3; });
+    CHECK (listen (0) > 0.2f);
+    CHECK (console.silenceReason (3).empty());
+    console.edit ([] (ConsoleState& s) { s.channels[3].mute = true; });
+    CHECK (listen (0) < 1.0e-4f);
+    CHECK (console.silenceReason (3).find ("MUTE") != std::string::npos);
+
+    // Retour USB (VAIO 3), la destination d'origine du studio.
+    dj.edit (0, [] (DjDeck& d) { d.destination = kUsbDestination; });
+    CHECK (listen (0) > 0.2f);
+    CHECK (console.silenceReason (kUsbDestination).empty());
+    vm.userChanges ("Bus[0].Mute", 1.0f);
+    CHECK (waitUntil ([&] { pump(); return console.silenceReason (kUsbDestination) == "la sortie A1 est coupée"; }));
+}
+
+TEST_CASE_FIXTURE (BananaSetup, "retard affiché : délai de la sortie principale, bloc et effets")
+{
+    vm.userChanges ("Option.delay[0]", 500.0f);
+    vm.userChanges ("Option.delay[1]", 30.0f);
+    REQUIRE (connect());
+    REQUIRE (waitUntil ([&] { return backend.timing().has_value(); }));
+    pump();
+    CHECK (console.outputDelay().addedMs == 500.0);
+    CHECK (console.outputDelay().totalMs() == doctest::Approx (500.0 + 1000.0 * 256 / 48000));
+    console.edit ([] (ConsoleState& s) { s.master.mainBus = A2; });
+    CHECK (console.outputDelay().addedMs == 30.0);
+    console.addSlot (kMaster, plugin ("Présent")); // 10 échantillons
+    CHECK (waitUntil ([&] { pump(); vm.runMixedAudio(); return console.outputDelay().effectsMs == doctest::Approx (10000.0 / 48000); }));
+}
+
+TEST_CASE_FIXTURE (BananaSetup, "Banana : il impose ce qu'il a, la console garde le reste")
+{
+    vm.userChanges ("Strip[3].Gain", -18.0f); // VAIO, voie 7/8
+    auto scene = ConsoleState::makeDefault();
+    scene.channels[3].faderDb = -6.0f; // entrée 4
+    scene.usbReturn.gainDb = -4.0f;    // VAIO 3
+    scene.buses[A5].gainDb = -9.0f;
+    console.loadScene (scene, true);   // reprise de session
+    REQUIRE (connect());
+    pump();
+    CHECK (console.state().channels[6].faderDb == -18.0f);
+    CHECK (console.state().channels[3].faderDb == -6.0f);
+    CHECK (console.state().channels[3].routes[A1]);
+    CHECK_FALSE (console.state().channels[6].routes[A1]); // éteint dans Voicemeeter
+    CHECK (console.state().usbReturn.gainDb == -4.0f);
+    CHECK (console.state().buses[A5].gainDb == -9.0f);
+    CHECK (backend.params().strips[3].gainDb == -6.0f); // et c'est ce que l'on entend
+    CHECK (backend.params().strips[7].gainDb == -4.0f);
+    CHECK (vm.writeCount ("Strip[3].Gain") == 0);
+    CHECK (vm.writeCount ("Strip[3].A1") == 0);
 }
 
 TEST_CASE ("racks : ajout, déplacement, retrait, et fermeture des fenêtres")
