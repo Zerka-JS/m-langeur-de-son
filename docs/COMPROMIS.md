@@ -24,6 +24,7 @@ Les plugins VST Linux dessinent dans une fenêtre X11 que l'hôte leur fournit. 
 - Session Wayland : l'application passe par **XWayland**, présent par défaut sur les grandes
   distributions. À l'échelle fractionnaire, l'image peut être légèrement floue.
 - Session Wayland sans XWayland : l'application ne s'ouvre pas.
+- **Debian 12** : son PipeWire n'annonce pas les décrochages. Le compteur, en bas à droite, reste donc à zéro.
 
 ## Taille de bloc et latence
 

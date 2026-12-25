@@ -477,6 +477,16 @@ void PipeWireGraph::setAssignments (const DeviceAssignments& a)
 }
 
 // --- Thread temps réel ----------------------------------------------------------------------
+// Les PipeWire anciens (Debian 12) n'annoncent pas leurs décrochages : le compteur y reste à zéro.
+template <typename Clock>
+std::uint64_t xrunTime (const Clock& clock) noexcept
+{
+    if constexpr (requires { clock.xrun; })
+        return clock.xrun;
+    else
+        return 0;
+}
+
 void PipeWireGraph::process (spa_io_position* position) noexcept
 {
     if (position == nullptr || position->clock.rate.denom == 0)
@@ -491,9 +501,9 @@ void PipeWireGraph::process (spa_io_position* position) noexcept
         out[i] = static_cast<float*> (pw_filter_get_dsp_buffer (outputPorts[i], n));
     mix->process (in.data(), out.data(), (int) n, position->clock.rate.denom);
 
-    if (position->clock.xrun != lastXrun)
+    if (const auto xrun = xrunTime (position->clock); xrun != lastXrun)
     {
-        lastXrun = position->clock.xrun;
+        lastXrun = xrun;
         xrunCount.fetch_add (1, std::memory_order_relaxed);
     }
 }

@@ -42,7 +42,7 @@ jobs:
           print ('git config --global --add safe.directory "*"')
           print ('git config --global url."file:///depot".insteadOf https://github.com/Zerka-JS/m-langeur-de-son.git')
           print (blocs[sys.argv[2]])
-          print ('! ldd "$(command -v Console1202)" | grep "not found"')
+          print ('if ldd "$(command -v Console1202)" | grep "not found"; then exit 1; fi')
           print ('test -f /usr/local/share/applications/console1202.desktop')
           print ('code=0; timeout 15 Console1202 --demo || code=$?; test $code = 124 # toujours ouverte au bout de 15 s')
           EOF
