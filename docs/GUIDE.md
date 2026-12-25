@@ -1,4 +1,6 @@
-# Guide de Console 1202
+<img src="../assets/logo.svg" width="96" alt="Logo de Mixeur 2027">
+
+# Guide de Mixeur 2027
 
 Tout pour installer la console et s'en servir, du premier lancement au set DJ. Pas besoin de tout lire : allez à ce qui vous intéresse.
 
@@ -67,21 +69,21 @@ Ubuntu 22.04 et Linux Mint 21 sont trop anciens, même pour le [programme tout p
 ```bash
 git clone https://github.com/Zerka-JS/m-langeur-de-son.git
 cd m-langeur-de-son
-cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCONSOLE1202_BUILD_TESTS=OFF
+cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DMIXEUR2027_BUILD_TESTS=OFF
 cmake --build build
-sudo cmake --install build --component console1202
+sudo cmake --install build --component mixeur2027
 ```
 
 ### 3. La lancer
 
 ```bash
-Console1202
+Mixeur2027
 ```
 
-Elle est aussi dans le menu des applications, sous le nom **Console 1202**. S'il ne la montre pas, fermez puis rouvrez
+Elle est aussi dans le menu des applications, sous le nom **Mixeur 2027**. S'il ne la montre pas, fermez puis rouvrez
 votre session.
 
-Pour regarder l'interface sans toucher au son de l'ordinateur : `Console1202 --demo`.
+Pour regarder l'interface sans toucher au son de l'ordinateur : `Mixeur2027 --demo`.
 
 ### Le son : PipeWire
 
@@ -111,16 +113,32 @@ Depuis le dossier `m-langeur-de-son` :
 ```bash
 git pull
 cmake --build build
-sudo cmake --install build --component console1202
+sudo cmake --install build --component mixeur2027
 ```
+
+### Vous aviez Console 1202 ?
+
+C'est la même application, sous son vrai nom. Depuis le dossier `m-langeur-de-son` :
+
+```bash
+git pull
+cmake -S . -B build -DMIXEUR2027_BUILD_TESTS=OFF
+cmake --build build
+sudo cmake --install build --component mixeur2027
+sudo rm -f /usr/local/bin/Console1202 /usr/local/share/applications/console1202.desktop
+```
+
+- Vos réglages sont repris au premier lancement. Vos scènes, projets et enregistrements restent où ils sont.
+- Dans Discord, OBS et les autres, rechoisissez les entrées et sorties : elles s'appellent maintenant « Mixeur 2027 - ... ».
 
 ### Désinstaller
 
 ```bash
-sudo rm /usr/local/bin/Console1202 /usr/local/share/applications/console1202.desktop
+sudo rm -f /usr/local/bin/Mixeur2027 /usr/local/share/applications/mixeur2027.desktop \
+  /usr/local/share/icons/hicolor/scalable/apps/mixeur2027.svg
 ```
 
-Vos réglages restent dans `~/.config/Console1202` ; supprimez ce dossier pour repartir de zéro.
+Vos réglages restent dans `~/.config/Mixeur2027` ; supprimez ce dossier pour repartir de zéro.
 
 ### Sans compiler
 
@@ -128,16 +146,16 @@ Un programme tout prêt existe pour les PC 64 bits (x86-64) sous Ubuntu 24.04, M
 Tumbleweed. Il faut un compte GitHub.
 
 1. Ouvrez les [compilations réussies](https://github.com/Zerka-JS/m-langeur-de-son/actions/workflows/build.yml?query=branch%3Amain+is%3Asuccess), puis la première de la liste.
-2. En bas de la page, cliquez sur `console1202-linux-x86_64`. Un fichier reste disponible 90 jours.
+2. En bas de la page, cliquez sur `mixeur2027-linux-x86_64`. Un fichier reste disponible 90 jours.
 3. Dans le dossier du téléchargement :
 
 ```bash
-unzip console1202-linux-x86_64.zip
-sudo install -m 755 Console1202 /usr/local/bin/Console1202
-Console1202
+unzip mixeur2027-linux-x86_64.zip
+sudo install -m 755 Mixeur2027 /usr/local/bin/Mixeur2027
+Mixeur2027
 ```
 
-S'il ne démarre pas, cette ligne nomme ce qui manque : `ldd /usr/local/bin/Console1202 | grep "not found"`
+S'il ne démarre pas, cette ligne nomme ce qui manque : `ldd /usr/local/bin/Mixeur2027 | grep "not found"`
 
 ---
 
@@ -148,10 +166,11 @@ Windows 10 ou 11, 64 bits.
 1. **Voicemeeter** : installez [Banana](https://vb-audio.com/Voicemeeter/banana.htm) ou
    [Potato](https://vb-audio.com/Voicemeeter/potato.htm), puis **redémarrez le PC**. La console s'en sert pour le son ; la
    version simple de Voicemeeter ne suffit pas.
-2. **Console 1202** : ouvrez les [compilations réussies](https://github.com/Zerka-JS/m-langeur-de-son/actions/workflows/build.yml?query=branch%3Amain+is%3Asuccess)
-   (compte GitHub nécessaire), la première de la liste, puis `console1202-windows-x64` en bas de la page.
-3. Décompressez le fichier et lancez `Console1202.exe`. Rien ne s'installe : gardez-le où vous voulez.
+2. **Mixeur 2027** : ouvrez les [compilations réussies](https://github.com/Zerka-JS/m-langeur-de-son/actions/workflows/build.yml?query=branch%3Amain+is%3Asuccess)
+   (compte GitHub nécessaire), la première de la liste, puis `mixeur2027-windows-x64` en bas de la page.
+3. Décompressez le fichier et lancez `Mixeur2027.exe`. Rien ne s'installe : gardez-le où vous voulez.
 
+- **Vous aviez `Console1202.exe` ?** Supprimez-le et lancez le nouveau : il reprend vos réglages.
 - **« Windows a protégé votre ordinateur »** : le programme n'est pas signé. *Informations complémentaires*, puis *Exécuter quand même*.
 - **« VCRUNTIME140.dll est introuvable »** : installez les [composants Visual C++ de Microsoft](https://aka.ms/vs/17/release/vc_redist.x64.exe).
 
@@ -208,10 +227,10 @@ Noms à choisir dans les autres applications :
 
 | | Sous Linux | Sous Windows, avec Voicemeeter |
 |---|---|---|
-| **Sortie** d'une application, vers CH 7/8 | Console 1202 - Entrée virtuelle (VAIO) | Voicemeeter Input |
-| Sortie d'une application, vers CH 9/10 | Console 1202 - Entrée AUX | Voicemeeter AUX Input |
-| **Micro** d'une application, depuis B1 | Console 1202 - Sortie B1 | Voicemeeter Out B1, ou Voicemeeter Output selon la version |
-| Micro d'une application, depuis B2 | Console 1202 - Sortie B2 | Voicemeeter Out B2, ou Voicemeeter AUX Output selon la version |
+| **Sortie** d'une application, vers CH 7/8 | Mixeur 2027 - Entrée virtuelle (VAIO) | Voicemeeter Input |
+| Sortie d'une application, vers CH 9/10 | Mixeur 2027 - Entrée AUX | Voicemeeter AUX Input |
+| **Micro** d'une application, depuis B1 | Mixeur 2027 - Sortie B1 | Voicemeeter Out B1, ou Voicemeeter Output selon la version |
+| Micro d'une application, depuis B2 | Mixeur 2027 - Sortie B2 | Voicemeeter Out B2, ou Voicemeeter AUX Output selon la version |
 
 ---
 
@@ -232,7 +251,7 @@ Dans OBS, ajoutez une *Capture audio (entrée)* et choisissez la sortie **B1**. 
 mettez la voix sur B1 et le jeu sur B2, avec une capture pour chaque.
 
 ### Envoyer une seule application dans la console, sous Linux
-Pendant qu'elle joue, ouvrez le contrôle du volume (`pavucontrol`, onglet *Lecture*) et choisissez « Console 1202 - Entrée virtuelle (VAIO) ».
+Pendant qu'elle joue, ouvrez le contrôle du volume (`pavucontrol`, onglet *Lecture*) et choisissez « Mixeur 2027 - Entrée virtuelle (VAIO) ».
 
 ### Mettre de la réverbération sur sa voix
 FX 1 contient déjà HALL 1. Sur la voie du micro, montez la barre **FX 1**. Le fader de la colonne FX 1 règle la quantité pour toutes les voies.
@@ -342,7 +361,7 @@ Entre le micro et le casque, chaque étape prend un peu de temps. Sous 15 ms, on
 Le retard dépend du tampon de PipeWire. La console en demande un de 512 échantillons ; pour 128 :
 
 ```bash
-PIPEWIRE_LATENCY=128/48000 Console1202
+PIPEWIRE_LATENCY=128/48000 Mixeur2027
 ```
 
 Si ça craque, essayez `256/48000`.
@@ -442,9 +461,11 @@ bien sous Windows que sous Linux. Les appareils, eux, restent propres à chaque 
 
 | | Linux | Windows |
 |---|---|---|
-| Réglages et session | `~/.config/Console1202` | `%APPDATA%\Console1202` |
-| Prises du studio | `Musique/Console 1202/Studio` | `Musique\Console 1202\Studio` |
-| Sets des platines | `Musique/Console 1202/Sets DJ` | `Musique\Console 1202\Sets DJ` |
+| Réglages et session | `~/.config/Mixeur2027` | `%APPDATA%\Mixeur2027` |
+| Prises du studio | `Musique/Mixeur 2027/Studio` | `Musique\Mixeur 2027\Studio` |
+| Sets des platines | `Musique/Mixeur 2027/Sets DJ` | `Musique\Mixeur 2027\Sets DJ` |
+
+Si vous avez déjà un dossier `Musique/Console 1202`, il continue de servir.
 
 Après un arrêt brutal, vos réglages reviennent sans les plugins, au cas où l'un d'eux serait en cause. La console propose alors de les recharger.
 
@@ -487,7 +508,7 @@ Après un arrêt brutal, vos réglages reviennent sans les plugins, au cas où l
 
 | Symptôme | Quoi faire |
 |---|---|
-| Craquements | tampon plus long : ÉQUILIBRÉ ou SÛR sous Windows, `PIPEWIRE_LATENCY=1024/48000 Console1202` sous Linux ; puis retirez les effets gourmands |
+| Craquements | tampon plus long : ÉQUILIBRÉ ou SÛR sous Windows, `PIPEWIRE_LATENCY=1024/48000 Mixeur2027` sous Linux ; puis retirez les effets gourmands |
 | Sifflement qui monte | larsen : F12, puis éteignez A1 sur la voie du micro |
 | Vos amis s'entendent parler | éteignez **B1** sur la voie qui reçoit Discord |
 | Vos amis ne vous entendent pas | **B1** allumé sur la voie du micro ; dans Discord, le micro doit être la sortie B1 |
@@ -508,9 +529,9 @@ Après un arrêt brutal, vos réglages reviennent sans les plugins, au cas où l
 
 | Symptôme | Quoi faire |
 |---|---|
-| `Console1202 : commande introuvable` | refaites la ligne `sudo cmake --install ...`, puis essayez `/usr/local/bin/Console1202` |
+| `Mixeur2027 : commande introuvable` | refaites la ligne `sudo cmake --install ...`, puis essayez `/usr/local/bin/Mixeur2027` |
 | « En attente du moteur audio » | `systemctl --user restart pipewire pipewire-pulse wireplumber` |
-| Les entrées « Console 1202 » n'apparaissent pas | elles n'existent que quand la console est ouverte ; WirePlumber doit tourner |
+| Les entrées « Mixeur 2027 » n'apparaissent pas | elles n'existent que quand la console est ouverte ; WirePlumber doit tourner |
 | La fenêtre ne s'ouvre pas, sous Wayland | installez XWayland : `xwayland`, `xorg-x11-server-Xwayland` ou `xorg-xwayland` selon la distribution |
 | La recherche de casques est indisponible | installez le paquet de développement de curl de l'étape 1, supprimez le dossier `build`, recompilez |
 | Compilation arrêtée par « Killed » | la mémoire manque : `cmake --build build -j2` |

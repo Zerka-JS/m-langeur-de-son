@@ -30,13 +30,13 @@ l'ouverture de la fenêtre (`.github/workflows/guide.yml`).
 La vraie base AutoEq demande Internet : la CI l'essaie à part, sans bloquer.
 
 ```bash
-./build/tests/console1202_host_tests --no-skip "--test-case=*AutoEq*"
+./build/tests/mixeur2027_host_tests --no-skip "--test-case=*AutoEq*"
 ```
 
 Recherche d'erreurs mémoire et d'accès concurrents (Linux) :
 
 ```bash
-cmake -S . -B build-tsan -G Ninja -DCONSOLE1202_BUILD_APP=OFF -DCMAKE_BUILD_TYPE=RelWithDebInfo \
+cmake -S . -B build-tsan -G Ninja -DMIXEUR2027_BUILD_APP=OFF -DCMAKE_BUILD_TYPE=RelWithDebInfo \
       -DCMAKE_CXX_FLAGS="-fsanitize=thread" -DCMAKE_EXE_LINKER_FLAGS="-fsanitize=thread"
 cmake --build build-tsan && ctest --test-dir build-tsan --output-on-failure
 # même chose avec -fsanitize=address,undefined
@@ -74,12 +74,12 @@ faux Voicemeeter.
 | # | Action | Résultat attendu |
 |---|---|---|
 | L1 | Ubuntu, Fedora et Arch, sessions X11 et Wayland | la console s'ouvre, le son passe |
-| L2 | Réglages du son du système | trois sorties et trois micros « Console 1202 » |
-| L3 | Choisir « Console 1202 - Sortie B1 » comme micro dans Discord ou OBS | le mixage y arrive |
+| L2 | Réglages du son du système | trois sorties et trois micros « Mixeur 2027 » |
+| L3 | Choisir « Mixeur 2027 - Sortie B1 » comme micro dans Discord ou OBS | le mixage y arrive |
 | L4 | `systemctl --user restart pipewire` pendant la lecture | reconnexion seule |
 | L5 | Brancher et débrancher une carte USB affectée à A1 | la liaison revient avec elle |
 | L6 | `PIPEWIRE_LATENCY=128/48000` | bloc de 128 affiché ; peu ou pas de décrochages |
-| L7 | Quitter | plus aucun périphérique « Console 1202 » |
+| L7 | Quitter | plus aucun périphérique « Mixeur 2027 » |
 | L8 | JACK seul, sans PipeWire | connexion, et avertissement sur les entrées virtuelles |
 
 ## 4. Plugins

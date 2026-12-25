@@ -375,12 +375,7 @@ void MasterColumn::layOut (Sections s)
 void MasterColumn::paint (juce::Graphics& g)
 {
     MixerColumn::paint (g);
-    g.setColour (colour::silkscreen);
-    g.setFont (font (26.0f, true));
-    g.drawText ("1202", badge.withTrimmedBottom (badge.getHeight() * 2 / 5), juce::Justification::centredBottom);
-    g.setColour (colour::accent);
-    g.setFont (font (12.0f, true));
-    g.drawText ("FX  USB", badge.withTrimmedTop (badge.getHeight() * 3 / 5), juce::Justification::centredTop);
+    brand->draw (g, badge.reduced (0, 4));
 }
 
 // --- Les huit bus ---------------------------------------------------------------------------

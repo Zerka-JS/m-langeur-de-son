@@ -119,9 +119,9 @@ La correspondance est la même partout :
 | Voies 1 à 3 | 1 à 3 | Hardware Input 1-3 | idem | entrées choisies dans Réglages |
 | Voies 4 et 5 | 4 et 5 | Hardware Input 4-5 | **interne** | idem |
 | Voie 6 | aucun | à affecter (clic sur le nom de la voie) | idem | idem |
-| Voie 7/8 | 6 | Voicemeeter Input (VAIO) | idem | « Console 1202 - Entrée virtuelle (VAIO) » |
-| Voie 9/10 | 7 | Voicemeeter AUX Input | idem | « Console 1202 - Entrée AUX » |
-| Retour USB / 2-TRACK | 8 | VAIO3 | **interne** | « Console 1202 - Entrée VAIO3 / USB » |
+| Voie 7/8 | 6 | Voicemeeter Input (VAIO) | idem | « Mixeur 2027 - Entrée virtuelle (VAIO) » |
+| Voie 9/10 | 7 | Voicemeeter AUX Input | idem | « Mixeur 2027 - Entrée AUX » |
+| Retour USB / 2-TRACK | 8 | VAIO3 | **interne** | « Mixeur 2027 - Entrée VAIO3 / USB » |
 | Bus | 1 à 8 | A1–A5, B1–B3 | A1–A3, B1, B2 | A1–A5, B1–B3 |
 
 **Interne** : Banana n'a pas cette entrée, mais les platines et le studio peuvent y jouer (voir plus bas).
@@ -214,8 +214,13 @@ l'emporte. L'isoler demanderait un processus par plugin, avec au moins un bloc d
 | `platines.json` | réglages des platines ; tempo, repères et CUE de chaque morceau connu | non |
 | `plugins.xml` | catalogue et liste noire | non |
 
-Sauf les scènes et les projets, tout est dans `%APPDATA%\Console1202` ou `~/.config/Console1202`. Les
-prises et les sets enregistrés vont dans `Musique/Console 1202`.
+Sauf les scènes et les projets, tout est dans `%APPDATA%\Mixeur2027` ou `~/.config/Mixeur2027`. Les
+prises et les sets enregistrés vont dans `Musique/Mixeur 2027`.
+
+L'application s'est d'abord appelée « Console 1202 ». Au premier lancement, elle copie les réglages de
+l'ancien dossier `Console1202`, et `Musique/Console 1202` sert toujours s'il existe déjà. Les formats gardent
+leurs identifiants (`console1202.scene`, `console1202.studio`, `.c1202studio`) et le code son espace de noms
+`c1202` : les scènes et les projets déjà enregistrés s'ouvrent toujours.
 
 ### Portabilité des scènes
 

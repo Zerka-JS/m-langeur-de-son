@@ -1,4 +1,6 @@
-# Console 1202
+<img src="assets/logo.svg" width="112" alt="Logo : un M dont les jambes sont deux faders">
+
+# Mixeur 2027
 
 Console de mixage virtuelle pour Windows et Linux, d'après l'ergonomie de la **the t.mix
 xmix 1202 FX USB**, avec un rack d'effets VST2/VST3.
@@ -76,16 +78,16 @@ sudo apt install -y build-essential cmake ninja-build pkg-config git \
 
 git clone https://github.com/Zerka-JS/m-langeur-de-son.git
 cd m-langeur-de-son
-cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCONSOLE1202_BUILD_TESTS=OFF
+cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DMIXEUR2027_BUILD_TESTS=OFF
 cmake --build build
-sudo cmake --install build --component console1202
+sudo cmake --install build --component mixeur2027
 
-Console1202
+Mixeur2027
 ```
 
 ### Windows
 
-Installez [Voicemeeter Banana](https://vb-audio.com/Voicemeeter/banana.htm), redémarrez, puis lancez `Console1202.exe` :
+Installez [Voicemeeter Banana](https://vb-audio.com/Voicemeeter/banana.htm), redémarrez, puis lancez `Mixeur2027.exe` :
 [où le télécharger](docs/GUIDE.md#installer-sous-windows).
 
 ## Documentation

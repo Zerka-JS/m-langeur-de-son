@@ -363,7 +363,7 @@ LoadResult fromJson (std::string_view text, const std::string& folder)
     if (root.is_object())
         read (root, "format", format);
     if (format != kFormatName)
-        return { {}, "Le fichier n'est pas un projet du studio Console 1202." };
+        return { {}, "Le fichier n'est pas un projet du studio Mixeur 2027." };
     int version = 0;
     read (root, "version", version);
     if (version > kFormatVersion)

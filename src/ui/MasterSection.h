@@ -23,6 +23,7 @@ private:
     // Sélecteur et PARAMETER agissent sur l'effet interne du bus FX 1, tant qu'il est présent.
     void editConsoleEffect (int program, float parameter);
 
+    juce::SharedResourcePointer<Brand> brand;
     juce::Rectangle<int> fxBox, returnBox, usbBox, monitorBox;
 
     LedButton phantom;

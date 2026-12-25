@@ -49,6 +49,17 @@ inline juce::String formatDb (float db, float offBelow = kOffDb)
     return (rounded > 0.0f ? "+" : "") + juce::String (rounded + 0.0f, 1);
 }
 
+// Logo et nom de l'application. Une seule image, partagée par les vues (juce::SharedResourcePointer).
+class Brand final
+{
+public:
+    Brand();
+    void draw (juce::Graphics&, juce::Rectangle<int>) const;
+
+private:
+    std::unique_ptr<juce::Drawable> logo;
+};
+
 class Theme final : public juce::LookAndFeel_V4
 {
 public:

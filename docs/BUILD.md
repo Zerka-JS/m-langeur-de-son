@@ -19,7 +19,7 @@ quelques minutes.
 cmake -S . -B build -A x64
 cmake --build build --config Release --parallel
 ctest --test-dir build -C Release --output-on-failure
-.\build\src\app\Console1202_artefacts\Release\Console1202.exe
+.\build\src\app\Mixeur2027_artefacts\Release\Mixeur2027.exe
 ```
 
 On peut aussi ouvrir le dossier directement dans Visual Studio (« Ouvrir un dossier local »).
@@ -39,8 +39,8 @@ reste de l'installation, sur des images neuves.
 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
 cmake --build build
 ctest --test-dir build --output-on-failure      # sans écran : xvfb-run -a ctest ...
-./build/src/app/Console1202_artefacts/Release/Console1202
-sudo cmake --install build --component console1202   # facultatif : /usr/local/bin/Console1202
+./build/src/app/Mixeur2027_artefacts/Release/Mixeur2027
+sudo cmake --install build --component mixeur2027   # facultatif : programme, icône et entrée de menu
 ```
 
 libcurl est facultative : sans elle, la recherche de profils de casque est indisponible, l'import de fichiers reste.
@@ -58,11 +58,11 @@ mais résiste moins bien à la charge.
 
 | Option | Défaut | Rôle |
 |---|---|---|
-| `CONSOLE1202_BUILD_APP` | `ON` | `OFF` : cœur et tests seuls, sans JUCE (compilation très rapide) |
-| `CONSOLE1202_BUILD_TESTS` | `ON` | tests |
-| `CONSOLE1202_WARNINGS_AS_ERRORS` | `OFF` | activé dans la CI |
-| `CONSOLE1202_JUCE_DIR` | vide | copie locale de JUCE 9, pour compiler hors ligne |
-| `CONSOLE1202_VST2_SDK_DIR` | vide | active VST2 ; voir [COMPROMIS.md](COMPROMIS.md) |
+| `MIXEUR2027_BUILD_APP` | `ON` | `OFF` : cœur et tests seuls, sans JUCE (compilation très rapide) |
+| `MIXEUR2027_BUILD_TESTS` | `ON` | tests |
+| `MIXEUR2027_WARNINGS_AS_ERRORS` | `OFF` | activé dans la CI |
+| `MIXEUR2027_JUCE_DIR` | vide | copie locale de JUCE 9, pour compiler hors ligne |
+| `MIXEUR2027_VST2_SDK_DIR` | vide | active VST2 ; voir [COMPROMIS.md](COMPROMIS.md) |
 
 ## Options de l'application
 
